@@ -29,7 +29,9 @@ Run them with `python3`, from the repo root, by their path in this skill's folde
   session started (from the conversation, or `git reflog`). Name: `<branch>--<YYYY-MM-DD-HHMM>`.
 - `ticket`: the branch since its merge-base with the default branch. Pass `--ticket`. Name:
   `<branch>`. A branch built on another feature branch is compared with that branch:
-  `--against <branch>`.
+  `--against <branch>`. A branch that is already merged has its merge-base at its own tip, so
+  `--ticket` finds no change: check out the branch and pass `--base <sha>`, the first parent of the
+  merge commit (`git log --merges --first-parent <default branch>` finds it).
 - No argument: ask which.
 
 The book is the folder `.claude/storybooks/<name>/` (slashes in the name become `-`). Confirm with
@@ -68,7 +70,8 @@ from.
 - **Given** sets the scene, **When** is the entry point, **Then** follows each step down and back.
 - A layer the journey passes without a change is a **grey stop**: on the map, no page.
 - A step the journey **no longer** passes (a removed file, or code taken out of a file) is a
-  **gone stop**: struck through on the map, no page.
+  **gone stop**: struck through on the map, no page. When the removed step belonged to a branch's
+  scenario, not the main journey, put it in that branch's `gone`.
 - Each stop has a **layer**: its lane on the journey map ("Phone", "API", "Scheduler",
   "Repository"). `scan.py` prints the guess from each path: the repo's own folder name where one
   names a layer. Set `layer` where the guess is wrong, in the repo's own words.

@@ -57,16 +57,25 @@ GENERATED = re.compile(r"(^|/)(generated|gen|dist|build|target|vendor|node_modul
 TEST = re.compile(r"(^|/)(tests?|__tests__|spec|testdata|fixtures?)/|(Test|Tests|IT|Spec)\.\w+$"
                   r"|[._-](test|spec)\.\w+$|(^|/)test_[^/]+$|_test\.\w+$")
 SKIM = re.compile(r"\.(md|adoc|rst|txt|ya?ml|json|toml|properties|ini|xml|gradle|cfg|conf)$"
-                  r"|(^|/)docs?/|(Dto|DTO|Request|Response)\.\w+$")
+                  r"|(^|/)docs?/|(Dto|DTO)\.\w+$")
+# Text that is behaviour, though it looks like a doc: the prompts an AI app sends. A change there changes what the
+# app does, as code would.
+PROMPT = re.compile(r"(^|/)(prompts?|ai|llm)/[^/]+\.(txt|md|j2|jinja2?|mustache|hbs|tmpl|st)$"
+                    r"|(^|/)[^/]*prompt[^/]*\.(txt|md|j2|jinja2?|mustache|hbs|tmpl|st)$|\.prompt$", re.I)
 
 
 def tier(f):
-    """read (logic), skim (tests, DTOs, config, docs), skip (generated, deleted, moved unchanged)."""
+    """read (logic, prompts, request and response contracts), skim (tests, DTOs, config, docs), skip (generated,
+    deleted, moved unchanged)."""
     p = f["path"]
     if f["status"] == "D" or f.get("binary") or GENERATED.search(p) or LOCKFILE.search(p) \
             or (f["status"] in "RC" and f["add"] == f["del"] == 0):
         return "skip"
-    if TEST.search(p) or SKIM.search(p):
+    if TEST.search(p):
+        return "skim"
+    if PROMPT.search(p) and not re.search(r"(^|/)docs?/", p):
+        return "read"
+    if SKIM.search(p):
         return "skim"
     return "read"
 

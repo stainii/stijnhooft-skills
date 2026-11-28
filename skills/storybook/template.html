@@ -155,6 +155,7 @@ details ul{padding-left:18px;margin:6px 0}
 .row{display:flex;justify-content:space-between;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line)}
 .row:last-child{border:0}
 .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tblwrap{overflow-x:auto}
 .tbl td,.tbl th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
 .tbl th{font-weight:700;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
 .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
@@ -179,6 +180,7 @@ details ul{padding-left:18px;margin:6px 0}
 .eheart .enode::after{background:var(--c,var(--ink))}
 .eadded .enode::after{background:var(--c)}
 .egone .et{text-decoration:line-through}
+.gonebar{margin:-4px 0 14px;font-size:13px;color:var(--mute)}.gonebar s{color:var(--soft)}
 .tally{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 14px;font-size:14px}
 .tally>span{color:var(--soft)}
 .retell{font:18px/1.6 var(--serif);margin:6px 0 20px;max-width:60ch}
@@ -331,13 +333,15 @@ function timeline(s) {
   return `<svg viewBox="0 0 ${W} 144">${out}</svg>`;
 }
 const tone = t => t === 'bad' ? 'bad' : t === 'good' ? 'good' : 'mute';
+/* A panel's share of the row: a table with many columns needs more room than a flow or a short list. */
+const weight = p => p.table ? Math.max(1, Math.min(2, p.table.head.length / 2)) : p.code && p.code.length > 60 ? 1.4 : 1;
 function panel(p) {
-  let h = `<div class="pic ${p.tone || ''}">` + (p.label ? `<div class="lbl">${esc(p.label)}</div>` : '');
+  let h = `<div class="pic ${p.tone || ''}" data-w="${weight(p)}">` + (p.label ? `<div class="lbl">${esc(p.label)}</div>` : '');
   if (p.big) h += `<div class="big">${md(p.big)}</div>`;
   if (p.timeline) h += timeline(p.timeline);
   if (p.flow) h += `<div class="flow">${p.flow.map(b => `<span class="box">${md(b)}</span>`).join('<span class="arrow">→</span>')}</div>`;
   if (p.rows) h += `<div class="phone">${p.rows.map(([l, r, t]) => `<div class="row"><span>${md(l)}</span><span class="${tone(t)}">${md(r)}</span></div>`).join('')}</div>`;
-  if (p.table) h += `<table class="tbl"><tr>${p.table.head.map(c => `<th>${md(c)}</th>`).join('')}</tr>${p.table.rows.map(r => `<tr>${r.map(c => `<td>${md(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  if (p.table) h += `<div class="tblwrap"><table class="tbl"><tr>${p.table.head.map(c => `<th>${md(c)}</th>`).join('')}</tr>${p.table.rows.map(r => `<tr>${r.map(c => `<td>${md(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
   if (p.code) h += `<pre class="inline">${esc(p.code)}</pre>`;
   if (p.note) h += `<div class="note">${md(p.note)}</div>`;
   return h + '</div>';
@@ -429,6 +433,8 @@ function page(p) {
     (layer ? `<span class="layer lc">${esc(layer)}</span>` : '') + `<span>${esc(p.kick || p.g)}</span></p>`;
   h += `<h1>${md(p.title)}${isHeart(p.id) ? ' <span class="heart">❤ the heart</span>' : ''}</h1>`;
   if (p.sub) h += `<p class="sub">${md(p.sub)}</p>`;
+  if (b && b.gone && b.gone.length && b.pages[0].id === p.id)
+    h += `<p class="gonebar">This path no longer passes: ${b.gone.map(g => `<s title="${esc(g.was)}">${esc(g.gone)}</s>`).join(', ')}</p>`;
   h += pictures(p.pictures);
   if (p.contract) h += `<div class="contract"><div class="lbl">${md(p.contract.label)}</div>${(p.contract.before || []).map(l => `<code class="d">${esc(l)}</code>`).join('')}${p.contract.after.map(l => `<code class="a">${esc(l)}</code>`).join('')}</div>`;
   h += tiles(p, x);
@@ -482,12 +488,16 @@ function drawCover() {
   const n = D.journey.length, LW = 150, RH = 96, T = MULTI ? 40 : 10, room = cm.clientWidth - 24;
   /* lines sit side by side on the same lanes, a gap between them */
   const GAP = 70, breaks = MULTI ? LINES.length - 1 : 0, before = i => D.journey.slice(1, i + 1).filter((_, k) => newLine(k + 1)).length;
-  const step = Math.min(220, Math.max(140, (room - LW - 140 - breaks * GAP) / Math.max(n - 1, 1)));
+  /* A grey or gone stop is a small dot with a short name: the gaps beside it are shorter, so a long journey still fits. */
+  const small = s => !!(s.grey || s.gone), SMALL = .7, off = [0];
+  for (let i = 1; i < n; i++) off.push(off[i - 1] + (small(D.journey[i - 1]) || small(D.journey[i]) ? SMALL : 1));
+  const units = Math.max(off[n - 1], 1);
+  const step = Math.min(220, Math.max(130, (room - LW - 140 - breaks * GAP) / units));
   /* the last line's name, written from its first station to the right, needs room too */
-  const nameEnd = MULTI ? LW + 50 + LINES[LINES.length - 1].from * step + breaks * GAP - 16 + LINES[LINES.length - 1].name.length * 13 * .72 + 16 : 0;
-  const W = Math.max(room, LW + 140 + Math.max(n - 1, 1) * step + breaks * GAP, nameEnd), H = T + LANES.length * RH + 14;
+  const nameEnd = MULTI ? LW + 50 + off[LINES[LINES.length - 1].from] * step + breaks * GAP - 16 + LINES[LINES.length - 1].name.length * 13 * .72 + 16 : 0;
+  const W = Math.max(room, LW + 140 + units * step + breaks * GAP, nameEnd), H = T + LANES.length * RH + 14;
   const lv = l => `var(--l${LANES.indexOf(l) % 7})`, band = l => `color-mix(in srgb,${lv(l)} 11%,var(--bg))`;
-  const P = D.journey.map((s, i) => ({x: LW + 50 + i * step + before(i) * GAP, y: T + LANES.indexOf(D.lanes[i].layer) * RH + 36, l: D.lanes[i].layer}));
+  const P = D.journey.map((s, i) => ({x: LW + 50 + off[i] * step + before(i) * GAP, y: T + LANES.indexOf(D.lanes[i].layer) * RH + 36, l: D.lanes[i].layer}));
   let g = '';
   LANES.forEach((l, r) => g += `<rect x="0" y="${T + r * RH}" width="${W}" height="${RH - 6}" rx="16" style="fill:${band(l)}"/>` +
     `<text x="22" y="${T + r * RH + 47}" font-size="12.5" font-weight="700" letter-spacing="1" style="fill:color-mix(in srgb,${lv(l)} 55%,var(--ink))">${esc(l.toUpperCase())}</text>`);
@@ -499,14 +509,14 @@ function drawCover() {
     if (Math.abs(dy) < 1) d += `H${b.x}`; else { const k = Math.min(Math.abs(dy), step * 0.62); d += `H${b.x - k}L${b.x} ${b.y}`; } }
   g += `<path d="${d}" fill="none" style="stroke:var(--ink)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
   const halo = (l, fill = 'var(--ink)') => `paint-order="stroke" stroke-width="6" stroke-linejoin="round" style="stroke:${band(l)};fill:${fill}"`;
-  const label = (x, y, t, l, size, weight, fill, extra = '') => wrap(t, Math.floor((step - 12) / (size * .56))).slice(0, 3)
+  const label = (x, y, t, l, size, weight, fill, extra = '', room = step) => wrap(t, Math.floor((room - 12) / (size * .56))).slice(0, 3)
     .map((w, k) => `<text class="nm" x="${x}" y="${y + k * (size + 3)}" text-anchor="middle" font-size="${size}" font-weight="${weight}" ${halo(l, fill)} ${extra}>${esc(w)}</text>`).join('');
   const sbadge = (x, y, st) => `<circle cx="${x}" cy="${y}" r="11" style="fill:var(--s-${st})"/>` +
     `<text x="${x}" y="${y + 4.5}" text-anchor="middle" font-size="13" font-weight="800" style="fill:var(--s-${st}-fg)">${GLYPH[st]}</text>`;
   D.journey.forEach((s, i) => { const {x, y, l} = P[i];
     if (s.grey || s.gone) {
       g += `<g><title>${esc(s.grey ? s.at + ' · no change' : s.was + ' · the journey no longer passes here')}</title><circle cx="${x}" cy="${y}" r="12" style="fill:var(--card);stroke:var(--mute)" stroke-width="4" stroke-dasharray="4 4"/>` +
-        label(x, y + 34, s.grey || s.gone, l, 13, 600, 'var(--mute)', s.gone ? 'text-decoration="line-through"' : '') + '</g>';
+        label(x, y + 34, s.grey || s.gone, l, 13, 600, 'var(--mute)', s.gone ? 'text-decoration="line-through"' : '', step * SMALL * 1.6) + '</g>';
       return; }
     const n1 = countOf(pinsOn(s.id)), heart = isHeart(s.id), mark = D.lanes[i].mark;
     const marks = ['decide', 'check'].filter(st => n1[st]);
@@ -546,7 +556,7 @@ document.getElementById('t').textContent = D.title;
 document.getElementById('meta').textContent = D.meta || '';
 document.getElementById('book').innerHTML = cover() + news() + journeyPages.map(page).join('') +
   (D.branches || []).flatMap(b => b.pages.map(page)).join('') + behind() + end();
-document.querySelectorAll('.pics').forEach(el => el.style.gridTemplateColumns = `repeat(${el.children.length}, minmax(0, 1fr))`);
+document.querySelectorAll('.pics').forEach(el => el.style.gridTemplateColumns = [...el.children].map(c => `minmax(0, ${c.dataset.w || 1}fr)`).join(' '));
 
 /* ---------- review decisions, kept in this browser ---------- */
 /* Storage can be blocked (private mode, a sandboxed preview): the book then works, and forgets on reload. */
@@ -684,7 +694,8 @@ function journeyRows(pins) {
     if (s.gone) { h += row('egrey egone', '', s.gone, '', null, ''); return; }
     h += row(isHeart(s.id) ? 'eheart' : markOf(s.id) === 'added' ? 'eadded' : '', s.g, (isHeart(s.id) ? '❤ ' : '') + s.label, s.bn, s.id, pins(pinsOn(s.id)), colour(D.lanes[i].layer));
     (D.branches || []).filter(b => b.from === s.id).forEach(b =>
-      h += row('ebranch', '', '⑂ ' + b.label, b.bn, b.pages[0].id, pins(b.pages.flatMap(p => pinsOn(p.id)))));
+      h += row('ebranch', '', '⑂ ' + b.label, b.bn, b.pages[0].id, pins(b.pages.flatMap(p => pinsOn(p.id)))) +
+        (b.gone || []).map(g => row('ebranch egrey egone', '', g.gone, '', null, '')).join(''));
   });
   const rest = pinsOn('behind');
   if (rest.length) h += row('', '', 'Behind the scenes', '', 'behind', pins(rest));

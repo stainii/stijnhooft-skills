@@ -165,11 +165,11 @@ def problems(book, facts, source):
             out.append(f"branch {b.get('id')}: from {b.get('from')!r}, which is not a page")
         if not b.get("pages"):
             out.append(f"branch {b.get('id')}: no pages")
-    for stop in book["journey"]:
+    known = {f["path"] for f in facts["files"]} | {f.get("old_path") for f in facts["files"]}
+    for stop in book["journey"] + [g for b in book.get("branches", []) for g in b.get("gone", [])]:
         if "grey" in stop:
             _place(stop.get("at"), f"grey stop {stop['grey']!r}", source, out)
         if "gone" in stop:
-            known = {f["path"] for f in facts["files"]} | {f.get("old_path") for f in facts["files"]}
             if stop.get("was") not in known:
                 out.append(f"gone stop {stop['gone']!r}: was {stop.get('was')!r}, which is not a changed, moved or deleted file")
 

@@ -286,6 +286,24 @@ class StorybookTest(unittest.TestCase):
 
         self.assertProblem(self.build(data), "gone stop 'Old check': was 'src/app/Nowhere.java', which is not a changed")
 
+    def test_a_branch_can_name_the_stops_it_no_longer_passes(self):
+        data = book(branches=[{"id": "small", "from": "order", "label": "A small order",
+                               "gone": [{"gone": "Old rule", "was": ORDER}],
+                               "pages": [{"id": "small-order", "g": "When", "label": "Small", "title": "A small order",
+                                          "code": [f"{ORDER}:6-8"]}]}])
+
+        self.assertBuilds(self.build(data))
+        html = (self.repo.root / "books/b.html").read_text(encoding="utf-8")
+        self.assertIn("This path no longer passes", html)
+
+    def test_a_branchs_gone_stop_must_name_a_changed_or_deleted_file(self):
+        data = book(branches=[{"id": "small", "from": "order", "label": "A small order",
+                               "gone": [{"gone": "Old rule", "was": "src/app/Nowhere.java"}],
+                               "pages": [{"id": "small-order", "g": "When", "label": "Small", "title": "A small order",
+                                          "code": [f"{ORDER}:6-8"]}]}])
+
+        self.assertProblem(self.build(data), "gone stop 'Old rule': was 'src/app/Nowhere.java'")
+
     def test_a_cover_answer_longer_than_one_sentence_is_a_note(self):
         cover = {"title": "t", "text": "t", "answer": "Big orders get 10 euro off. Small ones do not."}
 
@@ -356,6 +374,16 @@ class StorybookTest(unittest.TestCase):
 
         self.assertEqual((first["name"], first["proves"]), ("A big order gets a discount", "200 euro costs 190."))
 
+    def test_a_setup_method_is_not_a_test(self):
+        self.repo.write(ORDER_TEST, TEST_NOW.replace("class OrderTest {", "class OrderTest {\n    @BeforeEach\n    void setUp() {\n"
+                                                                          "        new Order().discount(0);\n    }\n", 1))
+        self.assertBuilds(self.build(book()))
+
+        names = [t["name"] for t in page_data(self.repo)["extra"]["discount"]["tests"]]
+
+        self.assertNotIn("Set up", names)
+        self.assertIn("A big order gets a discount", names)
+
     def test_a_typescript_test_keeps_its_sentence_as_its_name(self):
         self.repo.write("src/app/order.spec.ts", "describe('order', () => {\n  it('gives a discount on a big order', () => {\n"
                                                  "    expect(discount(200)).toBe(10);\n  });\n});\n")
@@ -369,6 +397,51 @@ class StorybookTest(unittest.TestCase):
         self.assertBuilds(self.build(book()))
 
         self.assertEqual(page_data(self.repo)["extra"]["discount"]["users"], {"src/app/Report.java": 1})
+
+    def test_a_vendored_file_that_contains_a_symbol_is_not_a_user(self):
+        self.repo.write("web/public/font/Glyphs.svg", '<glyph glyph-name="discount" d="M0 0"/>\n')
+
+        self.assertBuilds(self.build(book(groups=[{"name": "Font", "match": ["src/test/**", "web/**"], "text": "t"}])))
+
+        self.assertEqual(page_data(self.repo)["extra"]["discount"]["users"], {"src/app/Report.java": 1})
+
+    def test_a_test_that_only_calls_a_symbol_on_another_object_is_not_a_test_of_the_page(self):
+        self.repo.write("src/test/app/ReportTest.java",
+                        "class ReportTest {\n    @Test\n    void capturesTheTotal() {\n"
+                        "        verify(sender).send(captor.discount());\n    }\n}\n")
+
+        self.assertBuilds(self.build(book()))
+
+        names = [t["name"] for t in page_data(self.repo)["extra"]["discount"]["tests"]]
+        self.assertNotIn("Captures the total", names)
+        self.assertIn("A big order gets a discount", names)
+
+    def test_a_test_that_names_the_pages_code_file_keeps_its_calls_on_other_objects(self):
+        self.repo.write("src/test/app/OrderMockTest.java",
+                        "class OrderMockTest {\n    @Test\n    void mocked() {\n"
+                        "        Order order = mock(Order.class);\n        order.discount(1);\n    }\n}\n")
+
+        self.assertBuilds(self.build(book()))
+
+        self.assertIn("Mocked", [t["name"] for t in page_data(self.repo)["extra"]["discount"]["tests"]])
+
+    def test_a_file_a_group_explains_is_not_reported_as_unshown(self):
+        self.repo.write("src/app/Extra.java", "class Extra {\n    int x() {\n        return 1;\n    }\n}\n")
+        self.repo.gather("--base", self.base)
+        self.repo.write_book(book(groups=[{"name": "Extra", "match": ["src/test/**", "src/app/Extra.java"], "text": "t"}]))
+
+        out = self.repo.scan().stdout
+
+        self.assertNotIn("unshown src/app/Extra.java", out)
+        self.assertIn(f"unshown {ORDER}", out)
+
+    def test_scan_warns_about_code_without_line_numbers(self):
+        data = book()
+        data["journey"][0]["code"] = [ORDER]
+        self.repo.gather("--base", self.base)
+        self.repo.write_book(data)
+
+        self.assertIn(f"code '{ORDER}' has no line numbers", self.repo.scan().stdout)
 
     def test_changed_code_that_no_page_shows_is_on_the_page_of_its_file_without_imports(self):
         self.assertBuilds(self.build(book()))
@@ -544,6 +617,37 @@ class SharedSymbolTest(unittest.TestCase):
         tests = self.extra()["java"]["tests"]
 
         self.assertEqual([t["name"] for t in tests].count("Fixture 16-void-slot.json"), 1)
+
+    def test_a_data_file_whose_folder_is_only_a_word_in_a_package_name_is_no_fixture(self):
+        self.repo.write("src/test/app/ai/FoldAiTest.java",
+                        "package app.ai;\nclass FoldAiTest {\n    @Test\n    void folds() {\n"
+                        "        Fold.foldOf(null);\n    }\n}\n")
+        self.repo.write("src/main/resources/ai/tone.txt", "Be terse.\n")
+        self.repo.gather("--base", self.base)
+        data = fold_book()
+        data["groups"][0]["match"].append("src/main/resources/**")
+        self.repo.write_book(data)
+        r = self.repo.build()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+        tests = page_data(self.repo)["extra"]["java"]["tests"]
+
+        self.assertNotIn("Fixture tone.txt", [t["name"] for t in tests])
+        self.assertIn("Folds", [t["name"] for t in tests])
+
+    def test_a_test_named_after_a_pages_code_file_lands_on_that_page(self):
+        self.repo.write("src/app/Other.java", "class Other {\n    static int foldOf(int x) {\n        return x;\n    }\n}\n")
+        self.repo.gather("--base", self.base)
+        data = fold_book()
+        data["journey"].append({"id": "other", "g": "Then", "label": "Other", "title": "Other folds too",
+                                "code": ["src/app/Other.java:1-5"], "symbols": ["foldOf"]})
+        self.repo.write_book(data)
+        r = self.repo.build()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+        extra = page_data(self.repo)["extra"]
+        self.assertIn("FoldTest.java", [t["file"] for t in extra["java"]["tests"]])
+        self.assertEqual(extra["other"]["elsewhere"].get("src/test/app/FoldTest.java"), "java")
 
     def test_scan_prints_a_shared_test_once_and_points_the_other_page_to_it(self):
         self.repo.gather("--base", self.base)
