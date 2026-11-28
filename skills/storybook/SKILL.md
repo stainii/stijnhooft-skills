@@ -1,0 +1,128 @@
+---
+name: storybook
+description: Turn the code changed in this session or on this branch into a picture book for its reviewer — one journey from an entry point down through the code and back, with the why, the tests, and review points on the page where they arise.
+argument-hint: "session | ticket"
+disable-model-invocation: true
+---
+
+# Storybook
+
+The user works with agents and keeps full ownership of the code. A storybook is how they, or a
+colleague, review it: a book that follows one **journey** through the change, page by page. The
+diff shows *what*; only this conversation holds *why*, the alternatives and the dead ends. The book
+puts the why on the page where the code is.
+
+You write **data, not a page**: `book.json`, against [book.schema.ts](book.schema.ts). Three
+scripts do the mechanical work, so spend your tokens on the journey and the why:
+
+- `scripts/gather.py` measures the change: files, line counts, read / skim / skip.
+- `scripts/scan.py` finds, per page, the tests and the other code that use its symbols, and the
+  changed code no page shows yet.
+- `scripts/build.py` checks `book.json` against the code and renders the book.
+
+Run them with `python3`, from the repo root, by their path in this skill's folder. On Windows,
+`python3` can point to the Microsoft Store stub: use `py -3` there.
+
+## 1. Pick the scope
+
+- `session`: the changes made in this session. Pass `--base <sha>`, the commit HEAD was on when the
+  session started (from the conversation, or `git reflog`). Name: `<branch>--<YYYY-MM-DD-HHMM>`.
+- `ticket`: the branch since its merge-base with the default branch. Pass `--ticket`. Name:
+  `<branch>`. A branch built on another feature branch is compared with that branch:
+  `--against <branch>`.
+- No argument: ask which.
+
+The book is the folder `.claude/storybooks/<name>/` (slashes in the name become `-`). Confirm with
+`git check-ignore -q .claude/storybooks/x` that it is ignored; if it is not, ask the user where to
+write before going on.
+
+## 2. Gather
+
+Run `gather.py .claude/storybooks/<name> <--base <sha> | --ticket | --against <branch>>`. It writes
+`facts.json` and prints the base, the totals, suggested groups, and the files to read.
+
+With `--ticket` the base is a guess, so the summary says **UNCONFIRMED BASE** and holds back the
+files. Ask the user "Compare with `<default branch>`?" in one line. If it also says **CHECK BASE**,
+name the other branches and ask which to compare with. Then run `gather.py` again with the answer.
+
+Read code as **hunks, never the whole diff**: `git diff <base> -- <path>`, one read-tier file at a
+time. A skim or skip file needs its path, not its lines.
+
+Then the why: the ask, every decision, the dead ends, the user's corrections. No conversation to
+draw from (a `ticket` whose sessions you did not see): take the why from the ticket, the ADRs and
+the commit messages, and name the source. A decision the code shows but no record explains is not
+yours to invent: write what the code does, mark it a *claim*, and add a review point that asks the
+user why. Set `why` in `book.json` to `"records"` in that case.
+
+Done when you can name, for every read-tier file, the step of the journey it belongs to, or why it
+belongs to none.
+
+## 3. Find the journey
+
+The journey follows the **logical structure** of the code: from an **entry point**, down the
+rabbit hole through every layer the change touches, and back up to what the person or system
+sees. The entry point is whatever starts the work: a request to an endpoint, a command, a scheduled
+job, an event, a tap in the UI, a skill being run. Pick the one a user of the change would start
+from.
+
+- **Given** sets the scene, **When** is the entry point, **Then** follows each step down and back.
+- A layer the journey passes without a change is a **grey stop**: a dot on the map, no page.
+- A real alternative scenario is a **branch**: one to three pages that fork at the page where they
+  differ, and return. A small edge case is a review point, not a branch.
+- Show **before and now** side by side for a bug fix or a changed feature. A new feature has no
+  before.
+- Mark the **heart**: the page that holds the core of the change.
+
+Verify every step against the code (`grep` the caller for the callee) before you write it down. A
+step you could not confirm says so.
+
+Done when every read-tier file is on a page, in a group, or named as code no page needs.
+
+## 4. Write book.json
+
+Read [WRITING.md](WRITING.md) first: every text in the book follows it. Then write `book.json`:
+
+- **Pages**, in journey order: the title, at most two sentences, the **pictures** (the smallest
+  view that makes the point: a timeline for dates, a flow for a path, the user's screen, a table),
+  the **contract** this layer hands to the next, the `code` this page is about, and its `symbols`.
+- **Why like this?**: every decision, also the small ones: the reason, who decided, the rejected
+  alternatives, and its proof, or `"claim": true`.
+- **Review points**, on the page where they arise: every *agent default* (a decision you took
+  without the user), one-way door, doc/code mismatch, race, unproven assumption, and shortcut. A
+  point you checked and found sound stays, with `"sev": "ok"`.
+- The **cover** (the problem as the user saw it), **news** (new or renamed things), **groups**
+  (files no page needs), and the **retell**.
+
+Done when every decision from the conversation has a "Why like this?", and every agent default has
+a review point.
+
+## 5. Scan
+
+Run `scan.py .claude/storybooks/<name>`. Per page, it lists the tests that use the page's symbols
+(new, changed, existing), the other code that uses them, and the changed code no page shows.
+
+- Give the tests that matter a line in `tests`: what each one proves. The others are listed by
+  name without your help.
+- A behaviour with no test goes in `untested`, pinned to its review point when it has one.
+- Read each part of the code no page shows. Put it on a page when it belongs to the journey. The
+  rest stays: the book shows it as "not shown on any page", so the reviewer reads it.
+
+Done when every page has its tests or its gaps, and you have read each part of the code no page
+shows.
+
+## 6. Build
+
+When `*.findings.json` files sit in the book's folder, read [FINDINGS.md](FINDINGS.md).
+
+Run `build.py .claude/storybooks/<name>`. It prints `ok <path>`, or one problem per line: a changed
+file no page shows and no group explains, a reference past the end of its file, a "Why" with no
+proof and no claim mark, a review point without its decision, a retell longer than four
+sentences. Fix each and run it again. A line starting with `note:` is a WRITING.md guideline the
+book breaks: fix it when the page reads better for it.
+
+Done when `build.py` prints `ok`.
+
+## 7. Hand over
+
+Open the page (`open <path>` on macOS, `start "" <path>` on Windows, `xdg-open <path>` on Linux).
+Give the user its path, the heart, and the open review points.

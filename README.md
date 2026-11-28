@@ -6,17 +6,22 @@ Skills for [Claude Code](https://claude.com/claude-code). A skill teaches the ag
 
 | Skill | What it does |
 |---|---|
-| [**session-guide**](skills/session-guide/README.md) | Explains the code the agent changed. You get one web page with the reasons for each choice, the other options, a tour through the code, and the proof that it works. It can also write the text for your merge request. |
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/session-guide-overview-dark.png">
-  <img alt="A session guide: the summary page of a change that adds discount codes" src="docs/screenshots/session-guide-overview-light.png">
-</picture>
+| [**storybook**](skills/storybook/README.md) | Turns the code the agent changed into a picture book for its reviewer. One journey, from where the work starts down through the code and back, page by page, with the reasons, the tests, and questions to check on the page where they arise. |
+| [**session-guide**](skills/session-guide/README.md) | **Deprecated: use storybook.** Explains the code the agent changed. You get one web page with the reasons for each choice, the other options, a tour through the code, and the proof that it works. It can also write the text for your merge request. |
 
 ## How to use
 
-Each skill has its own README with all the details. For **session-guide**, run it at the end of a
-session, before you close the conversation:
+Each skill has its own README with all the details. Run them at the end of a session, before you
+close the conversation.
+
+For **storybook**:
+
+| Command | What it does |
+|---|---|
+| `/storybook session` | A book about what changed in this session |
+| `/storybook ticket` | A book about the whole branch |
+
+For **session-guide** (deprecated):
 
 | Command | What it does |
 |---|---|
@@ -32,7 +37,7 @@ You need the [`skills`](https://github.com/vercel-labs/skills) tool. This comman
 skill for all your projects:
 
 ```bash
-npx skills add stainii/stijnhooft-skills --skill session-guide -g
+npx skills add stainii/stijnhooft-skills --skill storybook -g
 ```
 
 Without `-g`, it installs the skill only for the project you are in.
@@ -52,7 +57,7 @@ git clone https://github.com/stainii/stijnhooft-skills.git ~/projecten/stijnhoof
 ```
 
 ```bash
-ln -s ~/projecten/stijnhooft-skills/skills/session-guide ~/.claude/skills/session-guide
+ln -s ~/projecten/stijnhooft-skills/skills/storybook ~/.claude/skills/storybook
 ```
 
 Each skill has its own folder, `skills/<name>/`, with two files:
@@ -64,7 +69,7 @@ Tests go in `tests/<name>/`. They are not in the skill folder, so they are not i
 from the main folder of the repo:
 
 ```bash
-python3 -m unittest discover -s tests/session-guide
+python3 -m unittest discover -s tests/storybook
 ```
 
 To add a skill, make a new folder in `skills/` and add a row to the table above.

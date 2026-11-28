@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Collect the mechanical facts of a change set into <book-dir>/facts.json.
+
+usage: gather.py <book-dir> (--base <rev> | --ticket | --against <branch>)
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path
+
+
+def git(*args, cwd=".", env=None):
+    return subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace").stdout
+
+
+def git_succeeds(*args, cwd="."):
+    """Whether a git command exits 0: for questions such as "does this commit exist?"."""
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True).returncode == 0
+
+
+def churn(f):
+    """Lines changed in a file (or anything else carrying add and del counts)."""
+    return f["add"] + f["del"]
+
+
+@contextmanager
+def snapshot(root, exclude=None):
+    """An env for git with a throwaway copy of the index that also holds the untracked files (intent-to-add),
+    so a move nobody staged still reads as a rename, and the real index stays as it was."""
+    tmp = tempfile.mkdtemp(prefix="storybook-")
+    index = Path(tmp) / "index"
+    real = Path(root) / git("rev-parse", "--git-path", "index", cwd=root).strip()
+    if real.is_file():
+        shutil.copy2(real, index)  # keep its mtime, or git trusts stat data it should re-check (racy git)
+    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+    try:
+        untracked = [p for p in git("ls-files", "--others", "--exclude-standard", "-z", cwd=root).split("\0")
+                     if p and not (exclude and (p + "/").startswith(exclude + "/"))]
+        for i in range(0, len(untracked), 500):
+            git("add", "--intent-to-add", "--", *untracked[i:i + 500], cwd=root, env=env)
+        yield env
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+# First guesses only: a read file needs a page, a skim or skip file may sit in a group.
+LOCKFILE = re.compile(r"(^|/)(package-lock\.json|pnpm-lock\.yaml|go\.sum)$|\.lock$")
+GENERATED = re.compile(r"(^|/)(generated|gen|dist|build|target|vendor|node_modules|__snapshots__)/"
+                       r"|\.(min\.js|map|snap)$")
+TEST = re.compile(r"(^|/)(tests?|__tests__|spec|testdata|fixtures?)/|(Test|Tests|IT|Spec)\.\w+$"
+                  r"|[._-](test|spec)\.\w+$|(^|/)test_[^/]+$|_test\.\w+$")
+SKIM = re.compile(r"\.(md|adoc|rst|txt|ya?ml|json|toml|properties|ini|xml|gradle|cfg|conf)$"
+                  r"|(^|/)docs?/|(Dto|DTO|Request|Response)\.\w+$")
+
+
+def tier(f):
+    """read (logic), skim (tests, DTOs, config, docs), skip (generated, deleted, moved unchanged)."""
+    p = f["path"]
+    if f["status"] == "D" or f.get("binary") or GENERATED.search(p) or LOCKFILE.search(p) \
+            or (f["status"] in "RC" and f["add"] == f["del"] == 0):
+        return "skip"
+    if TEST.search(p) or SKIM.search(p):
+        return "skim"
+    return "read"
+
+
+def changed_files(base, cwd, env):
+    """Every file that differs between <base> and the working tree, as the snapshot index sees it."""
+    counts = dict(_numstat(base, cwd, env))
+    files = []
+    for st, old, path in _name_status(base, cwd, env):
+        add, dele = counts.get(path) or (0, 0)
+        f = {"path": path, "status": st[0], "add": add, "del": dele}
+        if old:
+            f["old_path"], f["sim"] = old, int(st[1:])
+        if path in counts and counts[path] is None:
+            f["binary"] = True
+        files.append(f)
+    return files
+
+
+def _numstat(base, cwd, env):
+    """(path, (added, deleted)); a rename comes as "a\td\t" followed by old and new path."""
+    out = git("diff", "--numstat", "-z", "-M", "-C", base, cwd=cwd, env=env).split("\0")
+    i = 0
+    while i < len(out) - 1:
+        add, dele, path = out[i].split("\t")
+        i += 1
+        if not path:
+            path, i = out[i + 1], i + 2
+        yield path, None if add == "-" else (int(add), int(dele))
+
+
+def _name_status(base, cwd, env):
+    """(status, old path or None, path); R and C carry a similarity and two paths."""
+    out = git("diff", "--name-status", "-z", "-M", "-C", base, cwd=cwd, env=env).split("\0")
+    i = 0
+    while i < len(out) - 1:
+        st = out[i]
+        if st[0] in "RC":
+            yield st, out[i + 1], out[i + 2]
+            i += 3
+        else:
+            yield st, None, out[i + 1]
+            i += 2
+
+
+def default_branch(root):
+    try:
+        return git("symbolic-ref", "--short", "refs/remotes/origin/HEAD", cwd=root).strip()
+    except subprocess.CalledProcessError:
+        pass
+    for name in ("main", "master", "develop"):
+        if git_succeeds("rev-parse", "--verify", "-q", name, cwd=root):
+            return name
+    sys.exit("gather.py: no default branch found (origin/HEAD, main, master, develop); pass --base")
+
+
+def is_ancestor(a, b, root):
+    return git_succeeds("merge-base", "--is-ancestor", a, b, cwd=root)
+
+
+def rev(name, root):
+    """The sha a name points at, or None."""
+    try:
+        return git("rev-parse", "--verify", "-q", name, cwd=root).strip()
+    except subprocess.CalledProcessError:
+        return None
+
+
+def other_work(base, against, root):
+    """Work from other branches between the base and HEAD, which the change would wrongly take in: a branch this one
+    builds on (its fork point with HEAD lies past the base), or a merge of commits the base does not hold. This
+    branch with its remote copies, the compared branch, a branch built on top of HEAD, and a pull from the upstream
+    do not count."""
+    head, up = rev("HEAD", root), rev("@{upstream}", root)
+    remotes = set(git("remote", cwd=root).split())
+
+    def branch(ref):  # origin/feature/a and feature/a are one branch
+        remote, _, rest = ref.partition("/")
+        return rest if remote in remotes and rest else ref
+
+    skip = branch(against)
+    refs = git("for-each-ref", "--no-merged", base, "--format=%(objectname) %(refname:short) %(refname:rstrip=-2)",
+               "refs/heads", "refs/remotes", cwd=root).split()
+    rows = list(zip(refs[0::3], refs[1::3], refs[2::3]))
+    local = {name for _, name, kind in rows if kind == "refs/heads"}
+    parents = {}
+    for sha, name, kind in rows:
+        if sha == head or name.endswith("/HEAD") or branch(name) == skip \
+                or (kind == "refs/remotes" and branch(name) in local):
+            continue
+        fork = git("merge-base", sha, "HEAD", cwd=root).strip()
+        if fork != head and not is_ancestor(fork, base, root):
+            parents[name] = sha
+    merges = []
+    for line in git("log", "--merges", "--format=%H %P", f"{base}..HEAD", cwd=root).splitlines():
+        merge, _, *merged = line.split()
+        if any(not is_ancestor(p, base, root) and not (up and is_ancestor(p, up, root))
+               and not any(is_ancestor(p, tip, root) for tip in parents.values()) for p in merged):
+            merges.append(f"merge {merge[:12]} ({git('log', '-1', '--format=%s', merge, cwd=root).strip()})")
+    return sorted(parents) + merges
+
+
+SUGGESTED_GROUPS = [  # files that rarely need a word of their own
+    ("Docs", "skim", re.compile(r"^docs?/"), lambda p: p.split("/", 1)[0] + "/**"),
+    ("Lockfiles", "skip", LOCKFILE,
+     lambda p: "**/" + p.rsplit("/", 1)[-1]),
+]
+
+
+def suggested_groups(files):
+    out = []
+    for name, group_tier, rx, pattern in SUGGESTED_GROUPS:
+        match = sorted({pattern(f["path"]) for f in files if rx.search(f["path"])})
+        if match:
+            out.append({"name": name, "match": match, "tier": group_tier})
+    return out
+
+
+def books_folder(book_dir, root):
+    """The folder holding every book and its output, relative to the repo: never part of the change."""
+    try:
+        return Path(book_dir).resolve().parent.relative_to(Path(root).resolve()).as_posix()
+    except ValueError:
+        return None
+
+
+def collect(base, root, env):
+    """The facts a book is built on; build.py calls this too, so the checks see the code as it is now."""
+    files = changed_files(base, root, env)
+    totals = {"files": len(files), "add": 0, "del": 0, "read": 0, "skim": 0, "skip": 0}
+    for f in files:
+        f["tier"] = tier(f)
+        totals["add"] += f["add"]
+        totals["del"] += f["del"]
+        totals[f["tier"]] += churn(f)
+    return {"base": base, "files": files, "totals": totals, "groups": suggested_groups(files)}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("book_dir")
+    scope = ap.add_mutually_exclusive_group(required=True)
+    scope.add_argument("--base", help="session scope: the commit the session started from")
+    scope.add_argument("--ticket", action="store_true", help="the branch since its merge-base with the default branch")
+    scope.add_argument("--against", help="the branch since its merge-base with this one: for a branch built on another")
+    args = ap.parse_args(argv)
+    out = Path(args.book_dir)
+    root = Path(git("rev-parse", "--show-toplevel").strip())
+    against = default_branch(root) if args.ticket else args.against
+    if against:
+        args.base = git("merge-base", against, "HEAD", cwd=root).strip()
+    with snapshot(root, books_folder(out, root)) as env:
+        facts = collect(args.base, root, env)
+    facts["against"] = against
+    if against:
+        facts["otherWork"] = other_work(args.base, against, root)
+    facts["confirmed"] = not args.ticket
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "facts.json").write_text(json.dumps(facts, indent=1), encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(summary(facts, out / "facts.json"))
+
+
+def summary(facts, path):
+    """What the agent needs to plan, in a few lines; the full list stays in facts.json.
+
+    With --ticket the base is a guess, so the files to read wait until the user confirms it: a wrong base means a
+    wrong book."""
+    t, files = facts["totals"], facts["files"]
+    count = lambda st: sum(f["status"] == st for f in files)
+    base = facts["base"][:12]
+    lines = [f"{path}", f"base {base}" + (f" (merge-base with {facts['against']})" if facts.get("against") else "")]
+    if facts.get("otherWork"):
+        lines.append(f"CHECK BASE: holds work from other branches: {'; '.join(facts['otherWork'])}. Ask the user what "
+                     f"to compare with.")
+    lines += [f"{t['files']} files, +{t['add']} -{t['del']} · read {t['read']} · skim {t['skim']} · skip {t['skip']}",
+              f"added {count('A')} · deleted {count('D')} · renamed {count('R')} · copied {count('C')}"]
+    if not facts["confirmed"]:
+        lines.append(f"UNCONFIRMED BASE: confirm it with the user, then run again with --base {base} or --against "
+                     f"<branch>; the files to read follow then.")
+        return "\n".join(lines)
+    if facts.get("groups"):
+        lines.append("suggested groups: " + json.dumps(facts["groups"]))
+    lines += [f"read: {f['path']} +{f['add']} -{f['del']}" for f in files if f["tier"] == "read"]
+    return "\n".join(lines)
+
+if __name__ == "__main__":
+    sys.exit(main())
