@@ -22,8 +22,7 @@ def full_book():
     """Every part of the map: layers, a grey stop, a gone stop, a branch, the cover's answer."""
     return book(
         cover={"title": "Big orders cost too much", "text": "A customer paid full price for 200 euro.",
-               "answer": "An order above 100 euro now gets 10 euro off.",
-               "applies": ["orders", "the total"], "unchanged": ["the report"]},
+               "answer": "An order above 100 euro now gets 10 euro off."},
         journey=[
             {"id": "order", "g": "When", "label": "You order", "layer": "Shop", "title": "You order for 200 euro",
              "code": [f"{ORDER}:6-8"], "symbols": ["total"]},
@@ -31,6 +30,10 @@ def full_book():
             {"gone": "Old price check", "was": ORDER, "layer": "API"},
             {"id": "discount", "g": "Then", "label": "Discount", "layer": "Domain",
              "title": "The order gets 10 euro off", "code": [f"{ORDER}:10-12"], "symbols": ["discount"],
+             "pictures": [{"label": "Before", "tone": "before", "timeline": {
+                 "from": "2026-03-01", "to": "2026-04-30",
+                 "arrows": [{"from": "2026-03-01", "to": "2026-03-04", "text": "+3 → 4 Mar, already past", "tone": "bad"}],
+                 "marks": [{"at": "2026-04-29", "text": "the day you paid the full price"}]}}],
              "why": [{"title": "A fixed amount.", "text": "The shop asked for it.", "from": "you", "claim": True}],
              "checks": [{"id": "edge", "sev": "med", "kind": "assumption", "title": "Is 100 euro itself a big order?",
                          "ask": "Your decision: keep > 100, or use >= 100?"}]},
@@ -39,7 +42,10 @@ def full_book():
         ],
         branches=[{"id": "small", "from": "discount", "label": "A small order",
                    "pages": [{"id": "small-1", "g": "Given", "label": "Small", "title": "50 euro gets nothing off",
-                              "code": [f"{ORDER}:10-12"]}]}],
+                              "code": [f"{ORDER}:10-12"]}]},
+                  {"id": "gift", "from": "extra", "label": "A gift card instead of money",
+                   "pages": [{"id": "gift-1", "g": "Given", "label": "Gift", "title": "A gift card pays",
+                              "code": [f"{ORDER}:14-16"]}]}],
     )
 
 
@@ -67,8 +73,10 @@ class BrowserTest(unittest.TestCase):
         cls.pw.stop()
         cls.repo.close()
 
-    def open(self, width, height, page_id="cover"):
-        page = self.browser.new_page(viewport={"width": width, "height": height})
+    def open(self, width, height, page_id="cover", motion=False):
+        """Without motion, a click changes the page at once; with it, a view transition runs first."""
+        page = self.browser.new_page(viewport={"width": width, "height": height},
+                                     reduced_motion="no-preference" if motion else "reduce")
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
@@ -118,19 +126,19 @@ class BrowserTest(unittest.TestCase):
         for cls, mark in zip(marks, ["m-changed", "m-same", "m-removed", "m-changed", "m-changed"]):
             self.assertIn(mark, cls)
         self.assertIn("heart-stop", marks[3])
-        self.assertEqual(page.eval_on_selector_all("#map .chip", "cs => cs.length"), 1)
+        self.assertEqual(page.eval_on_selector_all("#map .chip", "cs => cs.length"), 2)
 
     def test_the_map_draws_a_wire_between_each_two_stops(self):
         page, _ = self.open(1280, 800, "order")
         wire = page.eval_on_selector(".wires path", "p => p.getAttribute('d')")
-        self.assertEqual(wire.count("L"), 2 * 4)  # five stops, four wires; each wire ends in an arrowhead of two lines
+        self.assertEqual(wire.count("M"), 4)  # five stops, one metro line of four parts
 
     def test_the_map_puts_the_page_in_focus_and_dims_the_rest(self):
         page, _ = self.open(1280, 800, "discount")
         self.assertEqual(page.eval_on_selector_all("#map .stop.on", "ss => ss.map(s => s.dataset.go)"), ["discount"])
         self.assertTrue(page.eval_on_selector("#map", "m => m.classList.contains('focus')"))
-        opacity = page.eval_on_selector('#map .stop[data-go="order"]', "s => getComputedStyle(s).opacity")
-        self.assertLess(float(opacity), 1)
+        dot = page.eval_on_selector('#map .stop[data-go="order"]', "s => getComputedStyle(s, '::before').opacity")
+        self.assertLess(float(dot), 1)
 
         cover, _ = self.open(1280, 800, "cover")
         self.assertFalse(cover.eval_on_selector("#map", "m => m.classList.contains('focus')"))
@@ -138,8 +146,8 @@ class BrowserTest(unittest.TestCase):
     def test_a_branch_page_keeps_its_fork_in_focus(self):
         page, _ = self.open(1280, 800, "small-1")
         self.assertEqual(page.eval_on_selector_all("#map .chip.on", "cs => cs.length"), 1)
-        opacity = page.eval_on_selector('#map .stop[data-go="discount"]', "s => getComputedStyle(s).opacity")
-        self.assertEqual(float(opacity), 1)
+        dot = page.eval_on_selector('#map .stop[data-go="discount"]', "s => getComputedStyle(s, '::before').opacity")
+        self.assertEqual(float(dot), 1)
 
     def test_every_page_leads_back_to_the_cover(self):
         for way in ["#bk .stop[data-go=cover]", "#t"]:
@@ -148,11 +156,101 @@ class BrowserTest(unittest.TestCase):
                 page.click(way)
                 self.assertEqual(page.eval_on_selector(".page.on", "p => p.dataset.id"), "cover")
 
-    def test_the_cover_gives_the_answer_and_its_scope(self):
+    def test_with_motion_the_cover_map_shrinks_into_the_header_and_the_page_still_changes(self):
+        page, errors = self.open(1280, 800, motion=True)
+        self.assertEqual(page.eval_on_selector(".cmap", "m => getComputedStyle(m).viewTransitionName"), "journey")
+        page.click("#next")
+        page.wait_for_function("document.querySelector('.page.on').dataset.id === 'order'")
+        self.assertEqual(page.eval_on_selector("header .map", "m => getComputedStyle(m).viewTransitionName"), "journey")
+        page.wait_for_timeout(700)
+        self.assertEqual(page.eval_on_selector(".wires path", "p => p.getAttribute('d').split('M').length - 1"), 4)
+        self.assertEqual(errors, [])
+
+    def test_the_header_map_steps_aside_where_the_page_draws_the_journey_itself(self):
+        for page_id, shown in [("cover", False), ("order", True), ("end", False)]:
+            with self.subTest(page=page_id):
+                page, _ = self.open(1280, 800, page_id)
+                self.assertEqual(page.is_visible("header .map"), shown)
+
+    def test_the_theme_toggle_overrides_the_system_and_is_kept_until_it_matches_it_again(self):
+        page, errors = self.open(1280, 800)
+        bg = lambda: page.evaluate("getComputedStyle(document.body).backgroundColor")
+        light = bg()
+        page.click("#theme")
+        self.assertEqual(page.evaluate("document.documentElement.dataset.theme"), "dark")
+        self.assertNotEqual(bg(), light)
+        self.assertEqual(page.get_attribute("#theme", "title"), "Switch to light mode")
+        page.reload()
+        page.wait_for_timeout(100)
+        self.assertNotEqual(bg(), light)
+        page.click("#theme")
+        self.assertEqual(bg(), light)
+        self.assertIsNone(page.evaluate("localStorage.getItem('storybook:theme')"))
+        self.assertEqual(errors, [])
+
+    def test_the_book_renders_when_the_browser_blocks_storage(self):
+        page = self.browser.new_page(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
+        self.addCleanup(page.close)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.add_init_script("Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('blocked', 'SecurityError'); }})")
+        page.goto(f"{self.url}#discount")
+        page.wait_for_timeout(100)
+        self.assertEqual(errors, [])
+        self.assertTrue(page.inner_text(".page.on h1").strip())
+        page.click("#theme")
+        page.click(".page.on .check button[data-v=ok]")
+        self.assertEqual(errors, [])
+
+    def test_a_station_opens_with_the_keyboard_and_arrows_leave_modifier_keys_to_the_browser(self):
+        page, errors = self.open(1280, 800, "order")
+        page.focus('#map .stop[data-go="discount"]')
+        page.keyboard.press("Enter")
+        self.assertEqual(page.eval_on_selector(".page.on", "p => p.dataset.id"), "discount")
+        self.assertEqual(page.evaluate("document.activeElement.tagName"), "H1")
+        page.keyboard.press("Alt+ArrowLeft")
+        self.assertEqual(page.eval_on_selector(".page.on", "p => p.dataset.id"), "discount")
+        page.keyboard.press("ArrowLeft")
+        self.assertEqual(page.eval_on_selector(".page.on", "p => p.dataset.id"), "order")
+        self.assertEqual(errors, [])
+
+    def test_on_a_phone_the_cover_draws_the_journey_down_the_page(self):
+        page, _ = self.open(375, 812)
+        self.assertTrue(page.eval_on_selector(".cmap", "m => m.classList.contains('vert')"))
+        self.assertEqual(page.eval_on_selector_all(".cmap a.erow", "rs => rs.map(r => r.dataset.go)"), ["order", "discount", "small-1", "extra", "gift-1"])
+        wide, _ = self.open(1280, 800)
+        self.assertEqual(wide.eval_on_selector_all(".cmap a.cst", "s => s.length"), 3)
+
+    def test_one_status_code_on_every_page(self):
+        page, _ = self.open(1280, 800, "discount")
+        tile = lambda: " ".join(page.inner_text(".page.on .tile.t-pts").split())
+        self.assertEqual(tile(), "1 to decide")
+        self.assertIn("to decide", page.inner_text("#legend"))
+        page.click(".page.on .check button[data-v=ok]")
+        self.assertEqual(page.eval_on_selector(".page.on .check", "c => c.dataset.st"), "holds")
+        self.assertEqual(tile(), "✓ 1 holds")
+        page.click(".page.on .check button[data-v=ok]")
+
+    def test_a_label_in_a_timeline_stays_inside_the_picture(self):
+        page, _ = self.open(1280, 800, "discount")
+        crossing = page.evaluate("""[...document.querySelectorAll('#discount .pic svg')].flatMap(svg => {
+            const w = svg.viewBox.baseVal.width;
+            return [...svg.querySelectorAll('text')].filter(t => { const b = t.getBBox(); return b.x < 0 || b.x + b.width > w; })
+              .map(t => t.textContent); })""")
+        self.assertEqual(crossing, [])
+
+    def test_branch_chips_from_neighbouring_stations_do_not_overlap(self):
+        page, _ = self.open(1280, 800, "order")
+        page.wait_for_timeout(100)
+        boxes = page.evaluate("""[...document.querySelectorAll('header .cell.branches .chip')]
+            .map(c => { const r = c.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })""")
+        self.assertEqual(len(boxes), 2)
+        (l1, t1, r1, b1), (l2, t2, r2, b2) = boxes
+        self.assertTrue(r1 <= l2 or r2 <= l1 or b1 <= t2 or b2 <= t1, boxes)
+
+    def test_the_cover_gives_the_answer_as_its_headline(self):
         page, _ = self.open(1280, 800)
-        self.assertIn("now gets 10 euro off", page.inner_text(".answer p"))
-        self.assertEqual(page.eval_on_selector_all(".applies .sc", "cs => cs.map(c => c.textContent)"),
-                         ["orders", "the total", "the report"])
+        self.assertIn("now gets 10 euro off", page.inner_text("h1.answer"))
 
 
 if __name__ == "__main__":

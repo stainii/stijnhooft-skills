@@ -62,7 +62,7 @@ These two pages are where a reader decides to start, and what they remember.
   Those go on the pages. This also holds when the why comes from the records, and the records talk
   like the code.
 - The cover's **answer** is the change in one sentence, the conclusion first: "A min/max task now
-  counts from the day you close it." The scope labels under it are a few words each.
+  counts from the day you close it."
 - The **retelling** on the last page is at most four sentences. A reviewer reads it out to a
   colleague in 30 seconds.
 

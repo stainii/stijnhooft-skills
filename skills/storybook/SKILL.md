@@ -82,7 +82,7 @@ from.
 Verify every step against the code (`grep` the caller for the callee) before you write it down. A
 step you could not confirm says so.
 
-Done when every read-tier file is on a page, in a group, or named as code no page needs.
+Done when every read-tier file is on a page, in a group, or named as code no page shows.
 
 ## 4. Write book.json
 
@@ -96,9 +96,9 @@ Read [WRITING.md](WRITING.md) first: every text in the book follows it. Then wri
 - **Review points**, on the page where they arise: every *agent default* (a decision you took
   without the user), one-way door, doc/code mismatch, race, unproven assumption, and shortcut. A
   point you checked and found sound stays, with `"sev": "ok"`.
-- The **cover**: the problem as the user saw it, the change in one sentence (`answer`), and its
-  scope (`applies`, and `unchanged` for what a reviewer may fear it touches).
-- **News** (new or renamed things), **groups** (files no page needs), and the **retell**.
+- The **cover**: the problem as the user saw it, the change in one sentence (`answer`), and the
+  user's example as a before and a now picture.
+- **News** (new or renamed things), **groups** (files no page shows, and what they do), and the **retell**.
 
 Done when every decision from the conversation has a "Why like this?", and every agent default has
 a review point.
