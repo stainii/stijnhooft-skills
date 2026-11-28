@@ -12,7 +12,8 @@ what the user sees.
 
 One web page per session or branch, which you read page by page:
 
-- **The cover**: the problem, as the user saw it.
+- **The cover**: the problem, as the user saw it, and the change in one sentence. Labels show
+  what the change applies to, and what it does not change.
 - **New in this book**: the new and renamed things you will meet.
 - **The journey**: one page per step, written as *Given*, *When*, *Then*. It starts at an entry
   point (an endpoint, a command, a scheduled job, an event, a tap in the app) and follows the code
@@ -33,6 +34,11 @@ each page you can open:
 - **Who else uses this**: other code that uses the same names. That is where a change can break
   something far away.
 - **Not shown on any page**: changed code the story does not explain. Read it yourself.
+
+**The journey map** at the top has one lane per layer (such as the app, the API, the database), in
+the order the journey meets them. Each stop shows what the change did to it: new, changed,
+unchanged (dashed) or removed (struck through). The page you read is in focus, and the rest fades.
+Other paths hang below the map.
 
 **Review points** sit on the page where they arise. Each one asks for your decision. You tick
 *holds* or *needs work*; the map and the last page show what is still open. The heart of the change
@@ -106,6 +112,13 @@ repo:
 
 ```bash
 python3 -m unittest discover -s tests/storybook
+```
+
+`test_browser.py` opens a book in Chromium at four screen sizes. It skips without
+[Playwright](https://playwright.dev/python/); CI runs it. To run it yourself:
+
+```bash
+pip install playwright && python -m playwright install chromium-headless-shell
 ```
 
 ## Thanks to

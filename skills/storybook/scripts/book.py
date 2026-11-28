@@ -8,14 +8,39 @@ REQUIRED = ["title", "why", "cover", "heart", "journey", "retell"]
 SENTENCE = re.compile(r"[^.!?]+[.!?]+(?=\s|$)")
 LONG_SENTENCE = 25
 
+# A guess at the layer of the code, from its path. The agent's "layer" beats it. First choice: the folder closest to
+# the file whose name is a layer word, as the repo spells it ("repository", "scheduler"). Else the first match below.
+LAYER_FOLDER = re.compile(r"ui|frontend|components|pages|views|api|rest|controllers?|resources?|endpoints?|routes|graphql|web"
+                          r"|services?|application|usecases?|scheduler|jobs?|eventlisteners?|listeners?|handlers?"
+                          r"|persistence|repository|repositories|dao|db|store|domain|model|core|entities"
+                          r"|migrations?|flyway|liquibase|changelog|docs?|tests?", re.I)
+ACRONYMS = {"ui": "UI", "api": "API", "rest": "REST", "graphql": "GraphQL", "db": "DB"}
+LAYERS = [
+    ("Tests", re.compile(r"(^|/)(tests?|__tests__|spec)/|(Test|Tests|IT|Spec)\.\w+$|[._](test|spec)\.\w+$|(^|/)test_[^/]+$")),
+    ("Docs", re.compile(r"(^|/)docs?/|\.(md|adoc|rst)$")),
+    ("Database", re.compile(r"(^|/)(migrations?|flyway|liquibase|changelog)/|\.sql$")),
+    ("UI", re.compile(r"(^|/)(ui|frontend|components|pages|views|templates|static)/|\.(tsx|jsx|vue|svelte|css|scss|html)$")),
+    ("API", re.compile(r"(^|/)(api|rest|controllers?|resources?|endpoints?|routes|graphql|web|dto|mappers?)/"
+                       r"|(Controller|Resource|Endpoint|Dto|DTO|Mapper)\.\w+$")),
+    ("Service", re.compile(r"(^|/)(services?|application|usecases?|scheduler|eventlisteners?|handlers?)/|(Service|Handler)\.\w+$")),
+    ("Database", re.compile(r"(^|/)(persistence|repository|repositories|dao|db|store)/|(Repository|Dao|Entity)\.\w+$")),
+    ("Domain", re.compile(r"(^|/)(domain|model|core|entities)/")),
+    ("Config", re.compile(r"\.(ya?ml|toml|properties|ini|gradle|cfg|conf)$|(^|/)(pom\.xml|package\.json|Dockerfile)$")),
+]
+
 
 def load(book_dir):
     return json.loads((book_dir / "book.json").read_text(encoding="utf-8"))
 
 
+def is_page(stop):
+    """A journey stop is a page, a grey stop (unchanged), or a gone stop (the journey no longer passes it)."""
+    return "grey" not in stop and "gone" not in stop
+
+
 def pages(book):
     """Every page: the journey's pages in order, then each branch's pages."""
-    out = [p for p in book.get("journey", []) if "grey" not in p]
+    out = [p for p in book.get("journey", []) if is_page(p)]
     for b in book.get("branches", []):
         out += b.get("pages", [])
     return out
@@ -28,6 +53,34 @@ def code_refs(page):
     refs += [c["code"] for c in page.get("checks", []) if c.get("code")]
     refs += [w["proof"] for w in page.get("why", []) if Span.parse(w.get("proof"))]
     return refs
+
+
+def guess_layer(path):
+    for folder in reversed((path or "").split("/")[:-1]):
+        if LAYER_FOLDER.fullmatch(folder):
+            return ACRONYMS.get(folder.lower(), folder[:1].upper() + folder[1:])
+    return next((name for name, rx in LAYERS if rx.search(path or "")), "Other")
+
+
+def stop_path(stop):
+    """The file a stop is about: a page's first code, a grey stop's code, a gone stop's old file."""
+    span = Span.parse((stop.get("code") or [None])[0] if is_page(stop) else stop.get("at"))
+    return span.path if span else stop.get("was")
+
+
+def layer(stop):
+    return stop.get("layer") or guess_layer(stop_path(stop))
+
+
+def mark(stop, facts):
+    """What the change did to a stop: added (all its files are new), changed, same (grey) or removed (gone)."""
+    if "grey" in stop:
+        return "same"
+    if "gone" in stop:
+        return "removed"
+    status = {f["path"]: f["status"] for f in facts["files"]}
+    files = {Span.parse(r).path for r in stop.get("code", []) if Span.parse(r)}
+    return "added" if files and all(status.get(f) == "A" for f in files) else "changed"
 
 
 def matches(patterns, path):
@@ -78,6 +131,10 @@ def problems(book, facts, source):
     for stop in book["journey"]:
         if "grey" in stop:
             _place(stop.get("at"), f"grey stop {stop['grey']!r}", source, out)
+        if "gone" in stop:
+            known = {f["path"] for f in facts["files"]} | {f.get("old_path") for f in facts["files"]}
+            if stop.get("was") not in known:
+                out.append(f"gone stop {stop['gone']!r}: was {stop.get('was')!r}, which is not a changed, moved or deleted file")
 
     check_ids = {c.get("id") for c in checks}
     for p in all_pages:
@@ -108,6 +165,8 @@ def problems(book, facts, source):
                 if len(s.split()) > LONG_SENTENCE:
                     notes.append(f"{where}: a sentence of {len(s.split())} words: {s.strip()[:60]}...")
 
+    if len(sentences(book["cover"].get("answer"))) > 1:
+        notes.append("cover: the answer has more than one sentence")
     if len(sentences(book["retell"])) > 4:
         out.append("retell: more than four sentences")
 

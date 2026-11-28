@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gather  # noqa: E402
-from book import code_refs, load, pages  # noqa: E402
+from book import code_refs, layer, load, pages  # noqa: E402
 from source import Source, Span  # noqa: E402
 
 PROSE = re.compile(r"\.(md|adoc|rst|txt)$")
@@ -38,18 +38,43 @@ def git_lines(root, *args, env=None):
 
 
 def grep(root, symbols, tests, env=None):
-    """{path: [line numbers]} of the tracked files (tests, or the rest) that hold one of the symbols as a word."""
+    """{path: [line numbers]} of the tracked files (tests, or the rest) that use one of the symbols as a word in
+    code: not in a comment, nor (outside tests) in a string."""
     if not symbols:
         return {}
     args = ["grep", "-n", "-w", "-F", "-I"]
     for s in symbols:
         args += ["-e", s]
+    word = re.compile(r"(?<![\w$])(?:" + "|".join(map(re.escape, symbols)) + r")(?![\w$])")
     hits = {}
     for line in git_lines(root, *args, env=env):
-        path, num, _ = line.split(":", 2)
-        if bool(gather.TEST.search(path)) == tests and not PROSE.search(path):
+        path, num, text = line.split(":", 2)
+        if bool(gather.TEST.search(path)) == tests and not PROSE.search(path) \
+                and word.search(code_only(path, text, strings=not tests)):
             hits.setdefault(path, []).append(int(num))
     return hits
+
+
+# Comments per language family, by file extension. Files of other kinds are searched as they are.
+SLASH_COMMENTS = re.compile(r"\.(java|kt|kts|scala|groovy|[cm]?[jt]sx?|go|cs|swift|c|h|cc|cpp|hpp|rs|dart|php)$")
+HASH_COMMENTS = re.compile(r"\.(py|rb|sh|bash|pl|r|R)$")
+STRING = r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|`[^`]*`'
+
+
+def code_only(path, text, strings=True):
+    """One line with its comments (and strings) blanked, as far as a regex per language family can tell."""
+    if SLASH_COMMENTS.search(path):
+        if re.match(r"\s*\*", text):
+            return ""
+        comment = r"//.*|/\*.*?(?:\*/|$)"
+    elif HASH_COMMENTS.search(path):
+        comment = r"#.*"
+    else:
+        return text
+
+    def blank(m):
+        return m.group() if m.group()[0] in "\"'`" and not strings else " "
+    return re.sub(STRING + "|" + comment, blank, text)
 
 
 def humanize(name):
@@ -104,7 +129,8 @@ def added_lines(source, path):
 
 
 def tests_for(page, root, source):
-    """The tests that mention one of the page's symbols: new ones first, then changed, then existing."""
+    """The tests that mention one of the page's symbols, and the fixtures they read that the change adds or changes:
+    new ones first, then changed, then existing."""
     found = []
     for path, nums in grep(root, page.get("symbols", []), tests=True, env=source.env).items():
         text = source.text(path)
@@ -115,14 +141,107 @@ def tests_for(page, root, source):
             if any(start <= n <= end for n in nums):
                 status = "new" if start in added else "changed" if any(start <= n <= end for n in added) else "existing"
                 found.append({"at": f"{path}:{start}-{end}", "name": name, "status": status})
+        listed = {t["at"] for t in found}
+        found += [f for f in fixtures_of(path, text, source) if f["at"] not in listed]  # one entry, however many tests read it
     found.sort(key=lambda t: (["new", "changed", "existing"].index(t["status"]), t["at"]))
     return found
+
+
+DATA = re.compile(r"\.(json|ya?ml|csv|tsv|xml|txt|toml|sql|ndjson|jsonl|html|feature)$")
+
+
+def fixtures_of(test_path, text, source):
+    """Data files the change adds or changes in a folder the test file names, like "firing-fixtures": a test that
+    runs every file in a folder is new work when one of its files is new, though the test itself is not."""
+    body = "\n".join(text)
+    out = []
+    for path, f in sorted(source.changed.items()):
+        folder = path.rsplit("/", 2)[-2] if path.count("/") else ""
+        if f["status"] in "AMRC" and DATA.search(path) and folder and re.search(rf"(?<![\w-]){re.escape(folder)}(?![\w-])", body):
+            lines = source.text(path) or [""]
+            out.append({"at": f"{path}:1-{len(lines)}", "name": f"Fixture {path.rsplit('/', 1)[-1]}",
+                        "status": "new" if f["status"] == "A" else "changed", "via": test_path})
+    return out
 
 
 def users_of(page, root, on_journey, env=None):
     """Code outside the journey that uses one of the page's symbols: path → first line."""
     return {path: nums[0] for path, nums in sorted(grep(root, page.get("symbols", []), tests=False, env=env).items())
             if path not in on_journey}
+
+
+FAMILY = {"java": "jvm", "kt": "jvm", "kts": "jvm", "scala": "jvm", "groovy": "jvm", "ts": "js", "tsx": "js",
+          "js": "js", "jsx": "js", "mjs": "js", "cjs": "js", "py": "py", "go": "go", "cs": "cs", "rb": "rb", "rs": "rs"}
+
+
+def family(path):
+    ext = path.rsplit(".", 1)[-1] if "." in path.rsplit("/", 1)[-1] else ""
+    return FAMILY.get(ext, ext)
+
+
+def closeness(path, page):
+    """How close a file is to a page's code: the same file, then the same language, then the most folders shared."""
+    best = (False, False, 0)
+    for ref in page.get("code", []):
+        span = Span.parse(ref)
+        if span:
+            shared = 0
+            for a, b in zip(path.split("/")[:-1], span.path.split("/")[:-1]):
+                if a != b:
+                    break
+                shared += 1
+            best = max(best, (path == span.path, family(path) == family(span.path), shared))
+    return best
+
+
+def owner(path, candidates):
+    """The one page, of those that found the file, it belongs on: the closest. When two are as close, the one further
+    down the journey: its code is the more specific, and a test that reaches it through the pages above is about it."""
+    return max(reversed(candidates), key=lambda p: closeness(path, p))["id"]
+
+
+def per_page(all_pages, root, source, on_journey):
+    """Each page's tests and users, each on one page only, so two pages that share a symbol do not repeat each
+    other: {page id: {"tests", "users", "elsewhere": {path: the page it is on}}}. A test the book names on a page
+    stays on that page; the rest go to the closest page that found them (see owner)."""
+    found = {p["id"]: {"tests": tests_for(p, root, source),
+                       "users": users_of(p, root, on_journey, source.env) if p.get("symbols") else None,
+                       "elsewhere": {}} for p in all_pages}
+    named = [(Span.parse(t["at"]), p["id"]) for p in all_pages for t in p.get("tests", []) if Span.parse(t["at"])]
+    homes = {}
+    for kind, files in (("tests", _test_files), ("users", lambda users: list(users or {}))):
+        finders = {}
+        for p in all_pages:
+            for path in files(found[p["id"]][kind]):
+                finders.setdefault((kind, path), []).append(p)
+        homes.update({key: owner(key[1], ps) for key, ps in finders.items()})
+    for p in all_pages:
+        mine = found[p["id"]]
+        kept = []
+        for t in mine["tests"]:
+            span = Span.parse(t["at"])
+            home = next((pid for s, pid in named if s.path == t.get("via") or
+                         s.path == span.path and s.start <= span.end and span.start <= s.end), None) \
+                or homes["tests", _test_file(t)]
+            if home == p["id"]:
+                kept.append(t)
+            else:
+                mine["elsewhere"].setdefault(span.path, home)
+        mine["tests"] = kept
+        for path in list(mine["users"] or {}):
+            if homes["users", path] != p["id"]:
+                mine["elsewhere"][path] = homes["users", path]
+                del mine["users"][path]
+    return found
+
+
+def _test_file(test):
+    """The file a found test is judged by: its own, or for a fixture the test file that reads it."""
+    return test.get("via") or Span.parse(test["at"]).path
+
+
+def _test_files(tests):
+    return [_test_file(t) for t in tests]
 
 
 def shown_spans(book):
@@ -195,15 +314,21 @@ def main(argv=None):
         facts = gather.collect(saved["base"], root, env)
         source = Source(root, saved["base"], facts, env)
         on_journey = {Span.parse(r).path for p in pages(book) for r in code_refs(p) if Span.parse(r)}
+        print("layers: " + " → ".join(f"{s.get('id') or s.get('grey') or s.get('gone')} [{layer(s)}"
+                                       f"{'' if s.get('layer') else ', guessed'}]" for s in book.get("journey", [])))
+        found = per_page(pages(book), root, source, on_journey)
         for page in pages(book):
             print(f"== {page['id']}: {page.get('title', '')}")
             if not page.get("symbols"):
                 print("  (no symbols: add the names in this page's code to find its tests and other users)")
                 continue
-            for t in tests_for(page, root, source)[:MAX_TESTS * 2]:
+            mine = found[page["id"]]
+            for t in mine["tests"][:MAX_TESTS * 2]:
                 print(f"  test {t['status']} {t['at']}  {t['name']}")
-            for path, line in users_of(page, root, on_journey, env).items():
+            for path, line in mine["users"].items():
                 print(f"  used by {path}:{line}")
+            for path, pid in mine["elsewhere"].items():
+                print(f"  see page {pid}: {path}")
         for path, ranges in unshown(book, facts, source).items():
             print(f"unshown {path}: " + ", ".join(f"{a}-{b}" for a, b in ranges))
     return 0

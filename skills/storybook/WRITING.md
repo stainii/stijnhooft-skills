@@ -41,6 +41,10 @@ as the test writes it, also when it uses a casual word.
 
 ## Short: the picture carries the page
 
+- The **heart** page draws the mechanism of the change: the one idea a reviewer must understand.
+  When the idea is an order in time (clocks, dates, events, retries), draw a timeline. When it is
+  a path, draw a flow. A table of the data is the last choice.
+
 - A page has a title and at most two short sentences under it. This is a guideline: a page that
   needs a third sentence may have one.
 - Labels in a picture are a few words: "fired 6 March", "closed on 15 April".
@@ -51,8 +55,14 @@ as the test writes it, also when it uses a casual word.
 
 These two pages are where a reader decides to start, and what they remember.
 
-- The cover shows the problem as the user saw it, with a real example. The repo's own example is
-  best (an ADR, a test, the ticket).
+- The cover shows the problem as a **person or system that uses the code** meets it: what they
+  did, and what went wrong or was missing. "You undo an edit on a phone whose clock is behind. The
+  edit comes back." The repo's own example is best (an ADR, a test, the ticket), told as that scene.
+- The cover title has no names from the code or the records: no method, type, ADR or fixture.
+  Those go on the pages. This also holds when the why comes from the records, and the records talk
+  like the code.
+- The cover's **answer** is the change in one sentence, the conclusion first: "A min/max task now
+  counts from the day you close it." The scope labels under it are a few words each.
 - The **retelling** on the last page is at most four sentences. A reviewer reads it out to a
   colleague in 30 seconds.
 
@@ -60,9 +70,12 @@ These two pages are where a reader decides to start, and what they remember.
 
 Every text on every page passes all of these:
 
+- The cover title is a scene a user knows, without names from the code or the records.
+- The heart page has a picture of the mechanism, not only a table.
+
 - Each sentence has one statement and 20 words or fewer.
 - Each domain word is the repo's term, and the same term on every page.
 - Each statement about behaviour links its proof, or has the label *claim, not proven* or
   *assumed*.
 - Each review point keeps its condition and ends on the reviewer's decision.
-- The retelling has four sentences or fewer.
+- The cover's answer is one sentence. The retelling has four sentences or fewer.
