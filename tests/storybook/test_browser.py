@@ -306,6 +306,14 @@ class LinesBrowserTest(unittest.TestCase):
         self.assertEqual(page.eval_on_selector_all(".cmap svg text.nm", "ts => ts.map(t => t.textContent).slice(0, 2)"),
                          ["THE DISCOUNT", "THE MAGIC NUMBER"])
 
+    def test_a_line_name_is_never_cut_off_by_the_edge_of_the_map(self):
+        for w in (800, 1280):
+            page, _ = self.open(w, 800)
+            cut = page.evaluate("""(() => { const svg = document.querySelector('.cmap svg'), w = svg.viewBox.baseVal.width;
+                return [...svg.querySelectorAll('text.nm')].filter(t => { const b = t.getBBox(); return b.x < 0 || b.x + b.width > w; })
+                  .map(t => t.textContent); })()""")
+            self.assertEqual(cut, [], f"{w}px")
+
     def test_the_header_map_leaves_a_gap_between_lines_and_draws_no_wire_across_it(self):
         page, _ = self.open(1280, 800, "discount")
         page.wait_for_timeout(100)

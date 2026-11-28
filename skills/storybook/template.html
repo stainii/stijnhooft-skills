@@ -483,7 +483,9 @@ function drawCover() {
   /* lines sit side by side on the same lanes, a gap between them */
   const GAP = 70, breaks = MULTI ? LINES.length - 1 : 0, before = i => D.journey.slice(1, i + 1).filter((_, k) => newLine(k + 1)).length;
   const step = Math.min(220, Math.max(140, (room - LW - 140 - breaks * GAP) / Math.max(n - 1, 1)));
-  const W = Math.max(room, LW + 140 + Math.max(n - 1, 1) * step + breaks * GAP), H = T + LANES.length * RH + 14;
+  /* the last line's name, written from its first station to the right, needs room too */
+  const nameEnd = MULTI ? LW + 50 + LINES[LINES.length - 1].from * step + breaks * GAP - 16 + LINES[LINES.length - 1].name.length * 13 * .72 + 16 : 0;
+  const W = Math.max(room, LW + 140 + Math.max(n - 1, 1) * step + breaks * GAP, nameEnd), H = T + LANES.length * RH + 14;
   const lv = l => `var(--l${LANES.indexOf(l) % 7})`, band = l => `color-mix(in srgb,${lv(l)} 11%,var(--bg))`;
   const P = D.journey.map((s, i) => ({x: LW + 50 + i * step + before(i) * GAP, y: T + LANES.indexOf(D.lanes[i].layer) * RH + 36, l: D.lanes[i].layer}));
   let g = '';
