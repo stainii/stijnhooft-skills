@@ -220,7 +220,7 @@ h1.answer{font:700 38px/1.12 var(--sans);letter-spacing:-.02em;margin:0;max-widt
 .cst{cursor:pointer}.cst:hover text.nm,.cst:focus-visible text.nm{text-decoration:underline}
 .cst:focus-visible{outline:none}.cst:focus-visible circle:first-of-type{stroke-width:10}
 .c-lines{margin:12px 0 0;padding-left:22px;font-size:15.5px;color:var(--soft);max-width:70ch}.c-lines li{margin:4px 0}.c-lines a{color:var(--ink);font-weight:700;margin-right:4px}
-.kick .ln{font-weight:700;color:var(--ink);white-space:nowrap}
+.kick .lname{font-weight:700;color:var(--ink);white-space:nowrap}
 .cell.line-start{padding-left:34px}
 .eline{display:block;margin:16px 0 4px;padding-top:10px;border-top:1px solid var(--line);color:inherit;text-decoration:none}.eline:first-child{border:0;margin-top:0;padding-top:0}
 .eline b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.eline span{font-size:13.5px;color:var(--soft)}.eline:hover b{text-decoration:underline}
@@ -425,7 +425,7 @@ const unshown = x => x.unshown && x.unshown.length ? fold(`Not shown on any page
 function page(p) {
   const x = X[p.id], b = branchOfPage[p.id], layer = laneOf[p.id] || (b && laneOf[b.from]);
   const c = layer ? colour(layer) : '--c:var(--br)';
-  let h = `<section class="page" data-id="${p.id}" style="${c}"><p class="kick">${MULTI ? `<span class="ln">${esc(LINES[p.line].name)}</span>` : ''}${b ? `<span class="br">⑂ ${esc(b.label)}</span>` : ''}` +
+  let h = `<section class="page" data-id="${p.id}" style="${c}"><p class="kick">${MULTI ? `<span class="lname">${esc(LINES[p.line].name)}</span>` : ''}${b ? `<span class="br">⑂ ${esc(b.label)}</span>` : ''}` +
     (layer ? `<span class="layer lc">${esc(layer)}</span>` : '') + `<span>${esc(p.kick || p.g)}</span></p>`;
   h += `<h1>${md(p.title)}${isHeart(p.id) ? ' <span class="heart">❤ the heart</span>' : ''}</h1>`;
   if (p.sub) h += `<p class="sub">${md(p.sub)}</p>`;

@@ -325,7 +325,9 @@ class LinesBrowserTest(unittest.TestCase):
 
     def test_a_page_names_its_line(self):
         page, _ = self.open(1280, 800, "extra")
-        self.assertEqual(page.text_content('.page[data-id="extra"] .kick .ln'), "The magic number")
+        self.assertEqual(page.text_content('.page[data-id="extra"] .kick .lname'), "The magic number")
+        # it fits its own box, and runs into nothing beside it
+        self.assertTrue(page.eval_on_selector('.page[data-id="extra"] .kick .lname', "e => e.scrollWidth <= e.clientWidth + 1"))
 
     def test_the_end_page_tells_each_line_under_its_own_heading(self):
         page, _ = self.open(1280, 800, "end")
