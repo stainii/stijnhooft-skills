@@ -1,0 +1,332 @@
+import json
+import re
+import unittest
+
+from helpers import GitSandbox
+
+ORDER = "src/app/Order.java"
+ORDER_TEST = "src/test/app/OrderTest.java"
+
+ORDER_BASE = """package app;
+
+public class Order {
+    public int total(int price) {
+        return price;
+    }
+}
+"""
+ORDER_NOW = """package app;
+
+import java.util.List;
+
+public class Order {
+    public int total(int price) {
+        return price - discount(price);
+    }
+
+    int discount(int price) {
+        return price > 100 ? 10 : 0;
+    }
+
+    int unexplained() {
+        return 42;
+    }
+}
+"""
+TEST_BASE = """package app;
+
+class OrderTest {
+    @Test
+    void totalIsThePrice() {
+        assertEquals(50, new Order().total(50));
+    }
+
+    @Test
+    void zeroIsFree() {
+        assertEquals(0, new Order().total(0));
+    }
+}
+"""
+TEST_NOW = """package app;
+
+class OrderTest {
+    @Test
+    void totalIsThePrice() {
+        assertEquals(50, new Order().total(50));
+    }
+
+    @Test
+    void zeroIsFree() {
+        assertEquals(0, new Order().total(0));
+        assertEquals(0, new Order().discount(0));
+    }
+
+    @Test
+    void aBigOrderGetsADiscount() {
+        assertEquals(190, new Order().total(200));
+        assertEquals(10, new Order().discount(200));
+    }
+}
+"""
+
+
+def book(**overrides):
+    data = {
+        "title": "T-1 · Discount", "why": "conversation",
+        "cover": {"title": "Big orders cost too much", "text": "A customer paid full price for 200 euro."},
+        "heart": "discount",
+        "journey": [
+            {"id": "order", "g": "When", "label": "You order", "title": "You order for 200 euro",
+             "code": [f"{ORDER}:6-8"], "symbols": ["total"]},
+            {"grey": "Checkout", "at": f"{ORDER}:5-5"},
+            {"id": "discount", "g": "Then", "label": "Discount", "title": "The order gets 10 euro off",
+             "code": [f"{ORDER}:10-12"], "symbols": ["discount"],
+             "why": [{"title": "A fixed amount.", "text": "The shop asked for it.", "from": "you", "proof": f"{ORDER_TEST}:16-20"}],
+             "checks": [{"id": "edge", "sev": "med", "kind": "assumption", "title": "Is 100 euro itself a big order?",
+                         "ask": "Your decision: keep > 100, or use >= 100?"}]},
+        ],
+        "groups": [{"name": "Tests", "match": ["src/test/**"], "text": "On the page they prove."}],
+        "retell": "You order for 200 euro. The order gets 10 euro off.",
+    }
+    data.update(overrides)
+    return data
+
+
+def page_data(repo, book_dir="books/b"):
+    html = (repo.root / f"{book_dir}.html").read_text(encoding="utf-8")
+    m = re.search(r'<script id="book-data" type="application/json">(.*?)</script>', html, re.S)
+    return json.loads(m.group(1))
+
+
+class StorybookTest(unittest.TestCase):
+    def setUp(self):
+        self.repo = GitSandbox()
+        self.repo.write(ORDER, ORDER_BASE)
+        self.repo.write(ORDER_TEST, TEST_BASE)
+        self.repo.write("src/app/Report.java", "class Report { int x = new Order().discount(1); }\n")
+        self.base = self.repo.commit("base")
+        self.repo.write(ORDER, ORDER_NOW)
+        self.repo.write(ORDER_TEST, TEST_NOW)
+
+    def tearDown(self):
+        self.repo.close()
+
+    def build(self, data):
+        self.repo.gather("--base", self.base)
+        self.repo.write_book(data)
+        return self.repo.build()
+
+    def assertProblem(self, result, text):
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn(text, result.stdout)
+
+    def assertBuilds(self, result):
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    # --- the book as a whole
+
+    def test_a_complete_book_renders_one_page_with_its_data(self):
+        r = self.build(book())
+
+        self.assertBuilds(r)
+        self.assertEqual(page_data(self.repo)["title"], "T-1 · Discount")
+
+    def test_a_second_build_does_not_count_the_first_builds_output_as_changed(self):
+        self.build(book())
+
+        self.assertBuilds(self.repo.build())
+
+    def test_a_changed_file_that_no_page_shows_and_no_group_explains_stops_the_build(self):
+        self.repo.write("src/app/Coupon.java", "class Coupon {}\n")
+
+        r = self.build(book())
+
+        self.assertProblem(r, "src/app/Coupon.java: changed, but no page shows it and no group explains it")
+
+    def test_a_test_nobody_committed_yet_is_found(self):
+        self.repo.write("src/test/app/NewTest.java", "class NewTest {\n    void discountIsTen() {\n"
+                                                      "        assertEquals(10, new Order().discount(200));\n    }\n}\n")
+
+        self.assertBuilds(self.build(book()))
+
+        names = [t["name"] for t in page_data(self.repo)["extra"]["discount"]["tests"]]
+        self.assertIn("Discount is ten", names)
+
+    def test_a_missing_field_stops_the_build(self):
+        data = book()
+        del data["retell"]
+
+        self.assertProblem(self.build(data), "book.json: missing retell")
+
+    def test_an_id_used_twice_stops_the_build(self):
+        data = book()
+        data["journey"][2]["checks"][0]["id"] = "order"
+
+        self.assertProblem(self.build(data), "id 'order' is used twice")
+
+    def test_the_heart_must_be_a_page(self):
+        self.assertProblem(self.build(book(heart="nowhere")), "heart: 'nowhere' is not a page")
+
+    def test_a_reference_past_the_end_of_its_file_stops_the_build(self):
+        data = book()
+        data["journey"][0]["code"] = [f"{ORDER}:6-99"]
+
+        self.assertProblem(self.build(data), f"{ORDER} has 17 lines, not 99")
+
+    def test_a_why_without_proof_or_claim_mark_stops_the_build(self):
+        data = book()
+        del data["journey"][2]["why"][0]["proof"]
+
+        self.assertProblem(self.build(data), "give its proof, or mark it \"claim\": true")
+
+    def test_a_why_marked_as_a_claim_builds(self):
+        data = book()
+        why = data["journey"][2]["why"][0]
+        del why["proof"]
+        why["claim"] = True
+
+        self.assertBuilds(self.build(data))
+
+    def test_a_review_point_needs_the_reviewers_decision_unless_it_holds(self):
+        data = book()
+        check = data["journey"][2]["checks"][0]
+        del check["ask"]
+        self.assertProblem(self.build(data), "check edge: no ask")
+
+        check["sev"] = "ok"
+        self.assertBuilds(self.build(data))
+
+    def test_a_retell_longer_than_four_sentences_stops_the_build(self):
+        self.assertProblem(self.build(book(retell="One. Two. Three. Four. Five.")), "retell: more than four sentences")
+
+    def test_a_branch_must_fork_from_a_page(self):
+        branch = {"id": "b", "from": "nowhere", "label": "Small order", "pages": [
+            {"id": "small", "g": "When", "label": "Small", "title": "A small order", "code": [f"{ORDER}:11-11"]}]}
+
+        self.assertProblem(self.build(book(branches=[branch])), "branch b: from 'nowhere', which is not a page")
+
+    def test_a_long_sentence_is_a_note_not_a_problem(self):
+        data = book()
+        data["journey"][0]["sub"] = " ".join(["word"] * 30) + "."
+
+        r = self.build(data)
+
+        self.assertBuilds(r)
+        self.assertIn("note: page order: a sentence of 30 words", r.stdout)
+
+    # --- what the scripts find
+
+    def test_tests_that_use_a_pages_symbols_are_found_new_first_then_changed_then_existing(self):
+        self.assertBuilds(self.build(book()))
+
+        tests = page_data(self.repo)["extra"]["discount"]["tests"]
+
+        self.assertEqual([(t["name"], t["status"]) for t in tests],
+                         [("A big order gets a discount", "new"), ("Zero is free", "changed")])
+
+    def test_a_test_with_a_line_from_the_agent_keeps_that_line(self):
+        data = book()
+        data["journey"][2]["tests"] = [{"at": f"{ORDER_TEST}:16-20", "proves": "200 euro costs 190."}]
+        self.assertBuilds(self.build(data))
+
+        first = page_data(self.repo)["extra"]["discount"]["tests"][0]
+
+        self.assertEqual((first["name"], first["proves"]), ("A big order gets a discount", "200 euro costs 190."))
+
+    def test_a_typescript_test_keeps_its_sentence_as_its_name(self):
+        self.repo.write("src/app/order.spec.ts", "describe('order', () => {\n  it('gives a discount on a big order', () => {\n"
+                                                 "    expect(discount(200)).toBe(10);\n  });\n});\n")
+        self.assertBuilds(self.build(book(groups=[{"name": "Tests", "match": ["src/test/**", "**/*.spec.ts"], "text": "t"}])))
+
+        names = [t["name"] for t in page_data(self.repo)["extra"]["discount"]["tests"]]
+
+        self.assertIn("gives a discount on a big order", names)
+
+    def test_other_code_that_uses_a_symbol_is_listed_and_code_on_the_journey_is_not(self):
+        self.assertBuilds(self.build(book()))
+
+        self.assertEqual(page_data(self.repo)["extra"]["discount"]["users"], {"src/app/Report.java": 1})
+
+    def test_changed_code_that_no_page_shows_is_on_the_page_of_its_file_without_imports(self):
+        self.assertBuilds(self.build(book()))
+
+        unshown = page_data(self.repo)["extra"]["order"]["unshown"]
+
+        self.assertEqual([u["ref"] for u in unshown], [f"{ORDER}:14-15"])
+
+    def test_the_cover_names_the_repos_written_rules_when_no_tool_checked_them(self):
+        self.repo.write("AGENTS.md", "Read time from the clock.\n")
+        self.repo.git("add", "AGENTS.md")
+
+        self.assertBuilds(self.build(book(groups=[{"name": "Docs", "match": ["AGENTS.md", "src/test/**"], "text": "t"}])))
+
+        self.assertEqual(page_data(self.repo)["rules"], ["AGENTS.md"])
+
+    def test_a_finding_from_another_tool_lands_on_the_page_that_shows_its_code(self):
+        self.repo.write("books/b/review.findings.json", json.dumps({
+            "tool": "review", "checked": "the style guide", "findings": [
+                {"id": "magic", "where": f"{ORDER}:11-11", "claim": "100 is a magic number.", "proof": "STYLE.md:3",
+                 "sev": "low", "ask": "Your decision: name it, or keep it?"},
+                {"id": "far", "where": "src/app/Report.java:1", "claim": "Report is far away.", "proof": "p",
+                 "sev": "low", "ask": "a"}]}))
+
+        self.assertBuilds(self.build(book()))
+        data = page_data(self.repo)
+
+        self.assertEqual([f["id"] for f in data["extra"]["discount"]["findings"]], ["review-magic"])
+        self.assertEqual([f["id"] for f in data["extra"]["behind"]["findings"]], ["review-far"])
+        self.assertEqual(data["tools"], [{"tool": "review", "checked": "the style guide", "count": 2}])
+        self.assertEqual(data["rules"], [])
+
+    def test_code_in_a_changed_file_shows_as_a_diff_and_other_code_as_lines(self):
+        data = book()
+        data["journey"][2]["why"][0]["proof"] = "src/app/Report.java:1"
+        data["journey"][2]["checks"][0]["code"] = "src/app/Report.java:1"
+        self.assertBuilds(self.build(data))
+        extra = page_data(self.repo)["extra"]["discount"]
+
+        self.assertIn("diff", extra["code"][0])
+        self.assertEqual(extra["checkCode"]["edge"]["lines"], ["class Report { int x = new Order().discount(1); }"])
+
+    def test_scan_prints_the_tests_and_users_per_page(self):
+        self.repo.gather("--base", self.base)
+        self.repo.write_book(book())
+
+        r = self.repo.scan()
+
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(f"test new {ORDER_TEST}:16-19  A big order gets a discount", r.stdout)
+        self.assertIn("used by src/app/Report.java:1", r.stdout)
+        self.assertIn(f"unshown {ORDER}: 14-15", r.stdout)
+
+
+class GatherTest(unittest.TestCase):
+    def setUp(self):
+        self.repo = GitSandbox()
+        self.repo.write(ORDER, ORDER_BASE)
+        self.repo.commit("base")
+
+    def tearDown(self):
+        self.repo.close()
+
+    def test_a_ticket_base_is_unconfirmed_until_the_user_confirms_it(self):
+        self.repo.git("checkout", "-q", "-b", "feature")
+        self.repo.write(ORDER, ORDER_NOW)
+
+        r = self.repo.run("gather.py", str(self.repo.root / "books/b"), "--ticket")
+
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("UNCONFIRMED BASE", r.stdout)
+        self.assertNotIn("read:", r.stdout)
+
+    def test_a_session_lists_the_files_to_read(self):
+        base = self.repo.git("rev-parse", "HEAD")
+        self.repo.write(ORDER, ORDER_NOW)
+
+        r = self.repo.run("gather.py", str(self.repo.root / "books/b"), "--base", base)
+
+        self.assertIn(f"read: {ORDER} +", r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

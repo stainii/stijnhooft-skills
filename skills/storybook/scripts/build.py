@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Check a book against the code and render <book-dir>.html.
+
+usage: build.py <book-dir>
+Prints "ok <path>" (with notes on WRITING.md guidelines the book breaks), or one problem per line and exits 1.
+"""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gather  # noqa: E402
+import scan  # noqa: E402
+from book import code_refs, load, pages, problems  # noqa: E402
+from source import Source, Span  # noqa: E402
+
+TEMPLATE = Path(__file__).resolve().parent.parent / "template.html"
+DATA_SLOT = "/*BOOK_DATA*/"
+
+
+def view(source, span, context=0):
+    """The code behind a span: its diff when it holds changed lines, else its lines as they are now."""
+    a, b = span.start - context, span.end + context
+    if span.path in source.changed:
+        picked = [[m, t, "" if m == "-" else pos] for m, t, pos in source.diff(span.path) if a <= pos <= b]
+        if any(m != " " for m, _, _ in picked):
+            return {"ref": f"{span.path}:{span.start}-{span.end}", "diff": picked}
+    text = source.text(span.path) or []
+    a, b = max(a, 1), min(b, len(text))
+    return {"ref": f"{span.path}:{span.start}-{span.end}", "start": a, "lines": text[a - 1:b]}
+
+
+def overlaps(span, other):
+    return span.path == other.path and span.start <= other.end and other.start <= span.end
+
+
+def home(span, all_pages):
+    """The page that shows this code: one whose code overlaps it, else one with code in the same file."""
+    for exact in (True, False):
+        for p in all_pages:
+            for ref in p.get("code", []):
+                s = Span.parse(ref)
+                if s and (overlaps(s, span) if exact else s.path == span.path):
+                    return p["id"]
+    return "behind"
+
+
+def tests(page, root, source):
+    found = scan.tests_for(page, root, source)
+    out = []
+    for t in page.get("tests", []):
+        span = Span.parse(t["at"])
+        match = next((f for f in found if overlaps(Span.parse(f["at"]), span)), None)
+        if match:
+            found.remove(match)
+        if match:
+            status = match["status"]
+        else:
+            added = scan.added_lines(source, span.path)
+            status = "new" if span.start in added else "changed" if added & set(range(span.start, span.end + 1)) else "existing"
+        out.append({"name": match["name"] if match else f"{span.path.rsplit('/', 1)[-1]}:{span.start}",
+                    "file": span.path.rsplit("/", 1)[-1], "status": status, "proves": t["proves"],
+                    "code": view(source, span)})
+    for f in found[:max(0, scan.MAX_TESTS - len(out))]:
+        span = Span.parse(f["at"])
+        out.append({"name": f["name"], "file": span.path.rsplit("/", 1)[-1], "status": f["status"],
+                    "code": view(source, span)})
+    return out
+
+
+def finding_cards(book_dir, all_pages, source):
+    """Findings from other tools, as review points per page: ({page id: [card]}, [tool])."""
+    cards, tools = {}, []
+    for name, data in scan.findings(book_dir):
+        tool = data.get("tool") or name.removesuffix(".findings.json")
+        tools.append({"tool": tool, "checked": data.get("checked", ""), "count": len(data.get("findings", []))})
+        for f in data.get("findings", []):
+            span = Span.parse(f.get("where"))
+            page = home(span, all_pages) if span else "behind"
+            card = {"id": f"{tool}-{f.get('id', len(cards))}", "sev": f.get("sev", "med"), "kind": f"{tool} finding",
+                    "title": f.get("claim", ""), "text": f.get("proof", ""), "ask": f.get("ask", "")}
+            if span and not source.place_problem(span):
+                card["view"] = view(source, span)
+            cards.setdefault(page, []).append(card)
+    return cards, tools
+
+
+def render_data(book, book_dir, facts, root, source):
+    all_pages = pages(book)
+    on_journey = {Span.parse(r).path for p in all_pages for r in code_refs(p) if Span.parse(r)}
+    found, tools = finding_cards(book_dir, all_pages, source)
+    extra = {"behind": {"unshown": [], "findings": found.get("behind", [])}}
+    for p in all_pages:
+        extra[p["id"]] = {
+            "code": [view(source, Span.parse(r)) for r in p.get("code", [])],
+            "tests": tests(p, root, source),
+            "users": scan.users_of(p, root, on_journey, source.env) if p.get("symbols") else None,
+            "checkCode": {c["id"]: view(source, Span.parse(c["code"])) for c in p.get("checks", []) if c.get("code")},
+            "findings": found.get(p["id"], []),
+            "unshown": [],
+        }
+    for path, ranges in scan.unshown(book, facts, source).items():
+        target = home(Span(path, ranges[0][0], ranges[-1][1]), all_pages)
+        for a, b in ranges:
+            extra[target]["unshown"].append(view(source, Span(path, a, b), context=1))
+    shown_files = {Span.parse(r).path for p in all_pages for r in p.get("code", []) if Span.parse(r)}
+    return {**book, "extra": extra, "tools": tools, "rules": [] if tools else scan.written_rules(root, source.env),
+            "totals": {**facts["totals"], "shown": len(shown_files)}}
+
+
+def build(book_dir, root, saved, env):
+    facts = gather.collect(saved["base"], root, env)
+    source = Source(root, saved["base"], facts, env)
+    book = load(book_dir)
+    found, notes = problems(book, facts, source)
+    if found:
+        return found, notes
+    blob = json.dumps(render_data(book, book_dir, facts, root, source), ensure_ascii=False).replace("</", "<\\/")
+    book_dir.with_suffix(".html").write_text(TEMPLATE.read_text(encoding="utf-8").replace(DATA_SLOT, blob),
+                                             encoding="utf-8")
+    return [], notes
+
+
+def main(argv=None):
+    args = argv if argv is not None else sys.argv[1:]
+    if len(args) != 1:
+        sys.exit(__doc__)
+    book_dir = Path(args[0]).resolve()
+    root = Path(gather.git("rev-parse", "--show-toplevel", cwd=book_dir.parent).strip())
+    saved = json.loads((book_dir / "facts.json").read_text(encoding="utf-8"))
+    with gather.snapshot(root, gather.books_folder(book_dir, root)) as env:
+        found, notes = build(book_dir, root, saved, env)
+    sys.stdout.reconfigure(encoding="utf-8")
+    if found:
+        print("\n".join(found))
+        return 1
+    print(f"ok {book_dir.with_suffix('.html')}")
+    for n in notes:
+        print(f"note: {n}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

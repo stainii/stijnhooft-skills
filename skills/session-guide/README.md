@@ -1,5 +1,13 @@
 # session-guide
 
+> **Deprecated.** Use [**storybook**](../storybook/README.md) instead. It tells a change as one
+> journey through the code, page by page, and scripts find the tests and the other users of the
+> code for you.
+>
+> Storybook does not do everything this skill does yet. It has no merge request text, no "since last
+> review" view, no refactoring lineage, and no split plan. This skill keeps working, but it gets no
+> new features.
+
 A skill for [Claude Code](https://claude.com/claude-code). It explains the code that the agent
 changed, so you can check it and take ownership of it.
 

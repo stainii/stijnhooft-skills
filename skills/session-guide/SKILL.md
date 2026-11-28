@@ -1,11 +1,15 @@
 ---
 name: session-guide
-description: Write an HTML guide to the code changed in this session or ticket — walkthrough, decision deep dives, evidence — so you can own what the agent wrote; then turn it into a merge request reviewers can get through. Optional quiz.
+description: Deprecated, replaced by storybook. Write an HTML guide to the code changed in this session or ticket — walkthrough, decision deep dives, evidence — so you can own what the agent wrote; then turn it into a merge request reviewers can get through. Optional quiz.
 argument-hint: "session | ticket | mr | reviewed | quiz"
 disable-model-invocation: true
 ---
 
 # Session guide
+
+**Deprecated.** [storybook](../storybook/SKILL.md) replaces this skill. Before you start, tell the
+user in one line: "session-guide is deprecated; `/storybook` replaces it." Then do what they asked:
+the `mr`, `reviewed` and refactoring parts have no replacement in storybook yet.
 
 The user works with agents and keeps full ownership of the code. This guide is how they take it:
 written for a reviewer who did not watch the session and must be able to defend every line. The

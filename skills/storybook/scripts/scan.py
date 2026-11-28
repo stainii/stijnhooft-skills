@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""What a script can find for each page: the tests that mention its symbols, the other code that uses them, and
+the changed code no page shows. build.py uses the same functions.
+
+usage: scan.py <book-dir>
+Prints, per page, the candidate tests (new ones first) and the other users, so you can pick the tests worth a
+line in book.json, and then the changed code that no page shows yet.
+"""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gather  # noqa: E402
+from book import code_refs, load, pages  # noqa: E402
+from source import Source, Span  # noqa: E402
+
+PROSE = re.compile(r"\.(md|adoc|rst|txt)$")
+MAX_TESTS = 8
+
+# The start of one test: (pattern, the group holding its name, how its body ends, whether the name is a sentence)
+TEST_START = [
+    (re.compile(r"^\s*(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:(?:public|protected|private|internal|static|suspend)\s+)*"
+                r"(?:void|fun)\s+(\w+)\s*\("), 1, "braces", False),                          # Java, Kotlin
+    (re.compile(r"^\s*(?:it|test)(?:\.\w+)?\s*\(\s*(['\"`])(.+?)\1"), 2, "braces", True),  # JS, TS
+    (re.compile(r"^\s*(?:async\s+)?def\s+(test\w*)\s*\("), 1, "indent", False),             # Python
+    (re.compile(r"^\s*func\s+(Test\w+)\s*\("), 1, "braces", False),                          # Go
+]
+
+
+def git_lines(root, *args, env=None):
+    """git's output as lines. Pass the snapshot env, so files nobody committed yet count too."""
+    r = subprocess.run(["git", *args], cwd=root, env=env, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace")
+    return r.stdout.splitlines() if r.returncode in (0, 1) else []
+
+
+def grep(root, symbols, tests, env=None):
+    """{path: [line numbers]} of the tracked files (tests, or the rest) that hold one of the symbols as a word."""
+    if not symbols:
+        return {}
+    args = ["grep", "-n", "-w", "-F", "-I"]
+    for s in symbols:
+        args += ["-e", s]
+    hits = {}
+    for line in git_lines(root, *args, env=env):
+        path, num, _ = line.split(":", 2)
+        if bool(gather.TEST.search(path)) == tests and not PROSE.search(path):
+            hits.setdefault(path, []).append(int(num))
+    return hits
+
+
+def humanize(name):
+    """aMinMaxChoreDoneLate → "A min max chore done late"; test_a_thing → "A thing"."""
+    name = re.sub(r"^test_?", "", name)
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", " ", name.replace("_", " ")).split()
+    text = " ".join(w if w.isupper() and len(w) > 1 else w.lower() for w in words)
+    return text[:1].upper() + text[1:]
+
+
+def test_blocks(lines):
+    """(start, end, name) of each test in a file's lines, numbered from 1."""
+    blocks = []
+    for i, line in enumerate(lines):
+        for rx, group, ending, sentence in TEST_START:
+            m = rx.match(line)
+            if not m:
+                continue
+            end = _brace_end(lines, i) if ending == "braces" else _indent_end(lines, i)
+            if end is not None:
+                name = m.group(group)
+                blocks.append((i + 1, end + 1, name if sentence else humanize(name)))
+            break
+    return blocks
+
+
+def _brace_end(lines, i):
+    depth, opened = 0, False
+    for j in range(i, min(len(lines), i + 400)):
+        depth += lines[j].count("{") - lines[j].count("}")
+        opened = opened or "{" in lines[j]
+        if opened and depth <= 0:
+            return j
+    return None
+
+
+def _indent_end(lines, i):
+    indent = len(lines[i]) - len(lines[i].lstrip())
+    end = i
+    for j in range(i + 1, len(lines)):
+        if lines[j].strip() and len(lines[j]) - len(lines[j].lstrip()) <= indent:
+            break
+        if lines[j].strip():
+            end = j
+    return end
+
+
+def added_lines(source, path):
+    if path not in source.changed:
+        return set()
+    return {pos for mark, _, pos in source.diff(path) if mark == "+"}
+
+
+def tests_for(page, root, source):
+    """The tests that mention one of the page's symbols: new ones first, then changed, then existing."""
+    found = []
+    for path, nums in grep(root, page.get("symbols", []), tests=True, env=source.env).items():
+        text = source.text(path)
+        if text is None:
+            continue
+        added = added_lines(source, path)
+        for start, end, name in test_blocks(text):
+            if any(start <= n <= end for n in nums):
+                status = "new" if start in added else "changed" if any(start <= n <= end for n in added) else "existing"
+                found.append({"at": f"{path}:{start}-{end}", "name": name, "status": status})
+    found.sort(key=lambda t: (["new", "changed", "existing"].index(t["status"]), t["at"]))
+    return found
+
+
+def users_of(page, root, on_journey, env=None):
+    """Code outside the journey that uses one of the page's symbols: path → first line."""
+    return {path: nums[0] for path, nums in sorted(grep(root, page.get("symbols", []), tests=False, env=env).items())
+            if path not in on_journey}
+
+
+def shown_spans(book):
+    """Every span of code some page shows."""
+    spans = []
+    for page in pages(book):
+        for ref in code_refs(page):
+            span = Span.parse(ref)
+            if span:
+                spans.append(span)
+    for stop in book.get("journey", []):
+        if "grey" in stop and Span.parse(stop.get("at")):
+            spans.append(Span.parse(stop["at"]))
+    return spans
+
+
+# Lines that say nothing on their own: imports, blank lines, lone brackets.
+TRIVIAL = re.compile(r"^\s*(import\b.*|from\s+\S+\s+import\b.*|package\s.*|using\s.*|#include.*|[{}()\[\];,]*)\s*$")
+
+
+def unshown(book, facts, source):
+    """Changed lines in read-tier files that no page shows: {path: [[from, to], ...]}."""
+    spans = shown_spans(book)
+    out = {}
+    for f in facts["files"]:
+        if f["tier"] != "read" or f["status"] == "D":
+            continue
+        path = f["path"]
+        covered = [s for s in spans if s.path == path]
+        lines = sorted({pos for mark, text, pos in source.diff(path)
+                        if mark != " " and not TRIVIAL.match(text) and not any(s.start <= pos <= s.end for s in covered)})
+        ranges = []
+        for n in lines:
+            if ranges and n - ranges[-1][1] <= 3:
+                ranges[-1][1] = n
+            else:
+                ranges.append([n, n])
+        if ranges:
+            out[path] = ranges
+    return out
+
+
+def findings(book_dir):
+    """Every *.findings.json next to the book: [(file name, data)]."""
+    out = []
+    for p in sorted(Path(book_dir).glob("*.findings.json")):
+        out.append((p.name, json.loads(p.read_text(encoding="utf-8"))))
+    return out
+
+
+RULE_FILES = ["AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "CODING_STANDARDS.md", "STYLEGUIDE.md", "STYLE.md"]
+ADR_DIRS = ["docs/adr", "doc/adr", "adr", "docs/decisions", "docs/architecture/decisions"]
+
+
+def written_rules(root, env=None):
+    """The repo's written rules for code, as paths: for the cover, when no tool checked them."""
+    tracked = set(git_lines(root, "ls-files", env=env))
+    found = sorted(p for p in tracked if p.rsplit("/", 1)[-1] in RULE_FILES and p.count("/") <= 2)
+    found += [d + "/" for d in ADR_DIRS if any(p.startswith(d + "/") for p in tracked)]
+    return found
+
+
+def main(argv=None):
+    book_dir = Path((argv or sys.argv[1:])[0]).resolve()
+    root = Path(gather.git("rev-parse", "--show-toplevel", cwd=book_dir.parent).strip())
+    saved = json.loads((book_dir / "facts.json").read_text(encoding="utf-8"))
+    book = load(book_dir)
+    sys.stdout.reconfigure(encoding="utf-8")
+    with gather.snapshot(root, gather.books_folder(book_dir, root)) as env:
+        facts = gather.collect(saved["base"], root, env)
+        source = Source(root, saved["base"], facts, env)
+        on_journey = {Span.parse(r).path for p in pages(book) for r in code_refs(p) if Span.parse(r)}
+        for page in pages(book):
+            print(f"== {page['id']}: {page.get('title', '')}")
+            if not page.get("symbols"):
+                print("  (no symbols: add the names in this page's code to find its tests and other users)")
+                continue
+            for t in tests_for(page, root, source)[:MAX_TESTS * 2]:
+                print(f"  test {t['status']} {t['at']}  {t['name']}")
+            for path, line in users_of(page, root, on_journey, env).items():
+                print(f"  used by {path}:{line}")
+        for path, ranges in unshown(book, facts, source).items():
+            print(f"unshown {path}: " + ", ".join(f"{a}-{b}" for a, b in ranges))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

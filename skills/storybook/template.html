@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>storybook</title>
+<!-- The design of every book. build.py puts the book data in place of BOOK_DATA below. -->
+<style>
+:root{--bg:#faf9f6;--card:#fff;--ink:#1f1e1c;--soft:#5f5e5a;--mute:#8a8983;--line:#e4e2da;--tint:#f1efe8;
+--accent:#185fa5;--accent-bg:#e6f1fb;--bad:#a32d2d;--bad-bg:#fcebeb;--good:#3b6d11;--good-bg:#eaf3de;
+--warn:#854f0b;--warn-bg:#faeeda;--br:#534ab7;--br-bg:#eeedfe;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+--sans:ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;--serif:ui-serif,Georgia,serif}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--card:#262624;--ink:#ecebe6;--soft:#b4b2a9;--mute:#888780;--line:#3a3a37;--tint:#30302d;
+--accent:#85b7eb;--accent-bg:#0c2c4c;--bad:#f09595;--bad-bg:#4a1616;--good:#97c459;--good-bg:#1f3308;--warn:#fac775;--warn-bg:#412402;--br:#afa9ec;--br-bg:#2a2560}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}
+a{color:var(--accent)}
+code{font:13px var(--mono)}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 20px 8px}
+.top{display:flex;align-items:baseline;gap:12px;margin-bottom:8px}
+.top b{font-weight:600}.top span{color:var(--mute);font-size:13px}
+.map{display:flex;align-items:flex-start;gap:0;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.mcol{display:flex;flex-direction:column;align-items:stretch;gap:4px;flex:none}
+.mrow{display:flex;align-items:center}
+.stop{font-size:12px;line-height:1.25;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--soft);cursor:pointer;white-space:nowrap}
+.stop:hover{border-color:var(--mute)}
+.stop.on{border:2px solid var(--accent);color:var(--ink);padding:4px 8px}
+.stop.grey{background:transparent;border-style:dashed;color:var(--mute);cursor:default;font-size:11px}
+.stop .g{font-size:10px;color:var(--mute);display:block}
+.link{width:12px;height:1px;background:var(--line);flex:none;margin-top:17px}
+.chip{font-size:11px;padding:3px 8px;border-radius:8px;background:var(--br-bg);color:var(--br);cursor:pointer;white-space:nowrap;border:1px solid transparent;margin-left:6px}
+.chip.on{border-color:var(--br)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:4px;vertical-align:1px}
+.dot.open{background:var(--warn)}.dot.ok{background:var(--good)}.dot.fix{background:var(--bad)}
+main{max-width:980px;margin:0 auto;padding:22px 20px 90px}
+.page{display:none;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 26px;min-height:440px}
+.page.on{display:block}
+.kick{font-size:12px;letter-spacing:.04em;color:var(--mute);margin:0}
+.kick .br{color:var(--br)}
+h1{font:600 24px/1.25 var(--sans);margin:2px 0 4px}
+.sub{color:var(--soft);font-size:15px;margin:0 0 16px;max-width:62ch}
+.pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:14px;margin:6px 0 4px}
+.pic{background:var(--tint);border-radius:10px;padding:12px 14px;min-width:0}
+.pic .lbl{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
+.pic.before .lbl{color:var(--bad)}.pic.now .lbl{color:var(--good)}
+.pic svg{display:block;width:100%;height:auto}
+.big{font:600 20px/1.3 var(--sans)}
+.bad{color:var(--bad)}.good{color:var(--good)}.mute{color:var(--mute)}
+.contract{margin:14px 0 0;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12.5px}
+.contract .lbl{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.contract code{display:block;white-space:pre-wrap;font-size:12.5px}
+.contract .d{color:var(--bad)}.contract .a{color:var(--good)}
+.proven{font-size:12.5px;color:var(--soft);margin-top:12px}
+.proven i{font-style:normal;color:var(--good)}
+.assumed{font-size:12px;color:var(--warn)}
+details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;color:var(--soft);font-size:13.5px}
+details p,details li{font-size:13.5px;color:var(--soft);max-width:72ch}
+details ul{padding-left:18px;margin:6px 0}
+.code{margin:8px 0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.code-h{font:12px var(--mono);background:var(--tint);padding:4px 10px}
+.code-h a{text-decoration:none}
+.code pre{margin:0;padding:8px 10px;font:12px/1.45 var(--mono);overflow-x:auto}
+.ln{display:inline-block;width:3.2em;color:var(--mute);user-select:none}
+.add{background:var(--good-bg)}.del{background:var(--bad-bg)}.ctx{color:var(--soft)}
+.gap{display:block;color:var(--mute);text-align:center}
+.check{margin-top:16px;border:1px solid var(--warn);border-radius:10px;padding:12px 14px;background:var(--warn-bg)}
+.check.sev-ok{border-color:var(--good);background:var(--good-bg)}
+.check.sev-high{border-color:var(--bad);background:var(--bad-bg)}
+.check h3{margin:0 0 4px;font-size:14.5px}
+.check .tag{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+.check p{margin:4px 0;font-size:13.5px}
+.check .ask{font-weight:600}
+.check .acts{margin-top:8px;display:flex;gap:6px;align-items:center;font-size:12px}
+.check button{font:12px var(--sans);padding:4px 10px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.check button.sel{border-color:var(--ink)}
+.says{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+.says div{background:var(--card);border-radius:8px;padding:6px 9px;font-size:12.5px}
+.says b{display:block;font-size:11px;color:var(--mute);font-weight:500}
+.steps{margin:6px 0;padding-left:20px;font-size:13px}
+.steps li.badstep{color:var(--bad);font-weight:600}
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.box{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 10px}
+.arrow{color:var(--mute)}
+.phone{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;font-size:13px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:5px 4px;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl td,.tbl th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}
+.tbl th{font-weight:500;color:var(--mute);font-size:11px}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.grp{background:var(--tint);border-radius:10px;padding:10px 12px;font-size:13px}
+.grp b{display:block}.grp span{color:var(--soft);font-size:12.5px}
+.endmap{display:block;margin-top:6px}
+.erow{display:grid;grid-template-columns:64px 22px minmax(0,1fr);gap:8px;padding:7px 0;cursor:pointer}
+.eg{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);text-align:right;padding-top:3px}
+.enode{position:relative}
+.enode::before{content:"";position:absolute;left:10px;top:-7px;bottom:-7px;width:2px;background:var(--line)}
+.enode::after{content:"";position:absolute;left:4px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--accent)}
+.erow:first-child .enode::before{top:10px}.erow:last-child .enode::before{bottom:calc(100% - 10px)}
+.et{font-weight:600;font-size:14px}.ebn{font-size:13px;margin-top:2px}
+.epin{font-size:12.5px;color:var(--soft);margin-top:3px}.epin .dot{margin:0 6px 0 0}
+.erow:not(.egrey):hover .et{text-decoration:underline}
+.egrey{padding:1px 0;cursor:default}.egrey .et{font-weight:400;font-size:12px;color:var(--mute)}
+.egrey .enode::after{width:6px;height:6px;left:7px;top:6px;border:0;background:var(--mute)}
+.ebranch .enode::after{display:none}
+.ebranch .ebody{border-left:2px solid var(--br);padding-left:12px;margin-left:10px}
+.ebranch .et{color:var(--br)}
+.eheart .enode::after{border-color:var(--bad);background:var(--bad-bg)}
+.tally{display:flex;gap:16px;margin:4px 0 14px;font-size:14px}
+.retell{font:16px/1.55 var(--serif);border-left:3px solid var(--accent);padding:4px 14px;margin:6px 0 16px;max-width:70ch}
+nav.pager{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;align-items:center;gap:16px;padding:8px;font-size:13px;color:var(--mute)}
+nav.pager button{font:14px var(--sans);padding:6px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.src{font-size:12px;color:var(--mute);margin-top:18px}
+.jump{margin:16px 0 0}.heartbtn{display:inline-block;padding:8px 16px;border-radius:8px;background:var(--bad-bg);color:var(--bad);text-decoration:none;font-weight:600}.heartbtn:hover{outline:1px solid var(--bad)}
+.users{margin:12px 0 0;font-size:13px;color:var(--soft);border-left:3px solid var(--accent);padding:2px 10px}
+.users .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);display:block}
+details.unflagged summary{color:var(--ink)}
+.proof{font-size:12px;color:var(--good)}.claim{font-size:12px;color:var(--warn);font-weight:600}
+.heart{font-size:12px;font-weight:500;color:var(--bad);background:var(--bad-bg);border-radius:6px;padding:2px 8px;vertical-align:4px}
+.tests summary .tc{font-size:12px;color:var(--mute);margin-left:6px}
+.tl{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:8px}
+.tl li{display:flex;gap:10px;font-size:13px;color:var(--soft)}
+.tl li b{color:var(--ink);font-weight:500}
+.tl .b{flex:none;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;border-radius:6px;padding:2px 7px;height:fit-content;margin-top:2px}
+.tl .new .b{background:var(--good-bg);color:var(--good)}
+.tl .existing .b{background:var(--tint);color:var(--mute)}
+.tl .changed .b{background:var(--accent-bg);color:var(--accent)}
+.tl .notest .b{background:var(--warn-bg);color:var(--warn)}
+.tl details.tcode{border:0;padding:0;margin:2px 0 0}.tl details.tcode summary{font-size:12px}
+pre.inline{margin:6px 0 0;font:12.5px/1.45 var(--mono);white-space:pre-wrap}
+.pic .note{font-size:13px;margin-top:6px}
+.pic .big+.note{color:var(--soft)}
+.pic.before .big{color:var(--bad)}.pic.now .big{color:var(--good)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><b id="t"></b><span id="meta"></span></div>
+  <div class="map" id="map"></div>
+</header>
+<main id="book"></main>
+<nav class="pager"><button id="prev">← Back</button><span id="pos"></span><button id="next">Next →</button></nav>
+<script id="book-data" type="application/json">/*BOOK_DATA*/</script>
+<script>
+const D = JSON.parse(document.getElementById('book-data').textContent);
+const X = D.extra;
+
+/* ---------- text ---------- */
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+  .replace(/(^|[^*])\*([^*]+)\*/g, '$1<i>$2</i>');
+const short = p => p.split('/').pop();
+
+/* ---------- pictures ---------- */
+const DAY = 864e5, d = s => new Date(s + 'T00:00:00Z').getTime();
+function timeline(s) {
+  const W = 420, x0 = 16, x1 = W - 16, a = d(s.from), b = d(s.to), X = t => x0 + (d(t) - a) / (b - a) * (x1 - x0);
+  const col = t => t === 'bad' ? 'var(--bad)' : t === 'good' ? 'var(--good)' : 'var(--soft)';
+  let out = `<line x1="${x0}" y1="60" x2="${x1}" y2="60" stroke="var(--line)" stroke-width="2"/>`;
+  for (let t = a; t <= b; t += DAY) { const dt = new Date(t); if (dt.getUTCDate() === 1) {
+    const x = x0 + (t - a) / (b - a) * (x1 - x0);
+    out += `<line x1="${x}" y1="54" x2="${x}" y2="66" stroke="var(--mute)"/><text x="${x + 3}" y="80" font-size="13" fill="var(--mute)">${dt.toLocaleDateString('en-GB', {month: 'long', timeZone: 'UTC'})}</text>`; } }
+  (s.spans || []).forEach(p => { out += `<rect x="${X(p.from)}" y="55" width="${X(p.to) - X(p.from)}" height="10" rx="5" fill="${col(p.tone)}" opacity=".25"/><text x="${(X(p.from) + X(p.to)) / 2}" y="98" text-anchor="middle" font-size="14" fill="${col(p.tone)}">${esc(p.text)}</text>`; });
+  (s.arrows || []).forEach(p => { const xa = X(p.from), xb = X(p.to), m = (xa + xb) / 2;
+    out += `<path d="M${xa} 52 Q${m} 22 ${xb} 52" fill="none" stroke="${col(p.tone)}" stroke-width="2"/><path d="M${xb - 5} 45 L${xb} 52 L${xb + 3} 44" fill="none" stroke="${col(p.tone)}" stroke-width="2"/><text x="${m}" y="28" text-anchor="middle" font-size="15" font-weight="600" fill="${col(p.tone)}">${esc(p.text)}</text>`; });
+  const marks = (s.marks || []).slice().sort((p, q) => d(p.at) - d(q.at)); let lastX = -1e9, lane = 0;
+  marks.forEach(p => { const x = X(p.at); lane = x - lastX < 80 ? (lane + 1) % 2 : 0; lastX = x; const y = lane ? 134 : 114;
+    out += `<circle cx="${x}" cy="60" r="6" fill="${col(p.tone)}"/><line x1="${x}" y1="66" x2="${x}" y2="${y - 11}" stroke="${col(p.tone)}" stroke-dasharray="2 2"/><text x="${Math.min(Math.max(x, 44), W - 44)}" y="${y}" text-anchor="middle" font-size="14" font-weight="${!p.tone || p.tone === 'n' ? 400 : 600}" fill="${col(p.tone)}">${esc(p.text)}</text>`; });
+  return `<svg viewBox="0 0 ${W} 142">${out}</svg>`;
+}
+const tone = t => t === 'bad' ? 'bad' : t === 'good' ? 'good' : 'mute';
+function panel(p) {
+  let h = `<div class="pic ${p.tone || ''}">` + (p.label ? `<div class="lbl">${esc(p.label)}</div>` : '');
+  if (p.big) h += `<div class="big">${md(p.big)}</div>`;
+  if (p.timeline) h += timeline(p.timeline);
+  if (p.flow) h += `<div class="flow">${p.flow.map(b => `<span class="box">${md(b)}</span>`).join('<span class="arrow">→</span>')}</div>`;
+  if (p.rows) h += `<div class="phone">${p.rows.map(([l, r, t]) => `<div class="row"><span>${md(l)}</span><span class="${tone(t)}">${md(r)}</span></div>`).join('')}</div>`;
+  if (p.table) h += `<table class="tbl"><tr>${p.table.head.map(c => `<th>${md(c)}</th>`).join('')}</tr>${p.table.rows.map(r => `<tr>${r.map(c => `<td>${md(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  if (p.code) h += `<pre class="inline">${esc(p.code)}</pre>`;
+  if (p.note) h += `<div class="note">${md(p.note)}</div>`;
+  return h + '</div>';
+}
+const pictures = ps => ps && ps.length ? `<div class="pics">${ps.map(panel).join('')}</div>` : '';
+
+/* ---------- code ---------- */
+function code(v) {
+  if (!v) return '';
+  const body = v.diff
+    ? v.diff.map(([m, t, n]) => `<span class="ln">${n}</span><span class="${m === '+' ? 'add' : m === '-' ? 'del' : 'ctx'}">${esc(m + t)}</span>`).join('\n')
+    : v.lines.map((t, i) => `<span class="ln">${v.start + i}</span>${esc(t)}`).join('\n');
+  const [path, range] = [v.ref.replace(/:[\d-]+$/, ''), v.ref.match(/:([\d-]+)$/)[1]];
+  return `<div class="code"><div class="code-h" title="${esc(v.ref)}">${esc(short(path))}:${range}</div><pre>${body}</pre></div>`;
+}
+const fold = (title, inner, cls = '') => inner ? `<details class="${cls}"><summary>${title}</summary>${inner}</details>` : '';
+
+/* ---------- review points ---------- */
+function check(c, view) {
+  let h = `<div class="check sev-${c.sev}" data-pin="${esc(c.id)}"><span class="tag">${esc(c.kind)} · ${c.sev === 'ok' ? 'checked, holds' : esc(c.sev)}</span><h3>${md(c.title)}</h3>`;
+  if (c.text) h += `<p>${md(c.text)}</p>`;
+  if (c.says || c.does) h += `<div class="says">${[c.says, c.does].filter(Boolean).map(s => `<div><b>${esc(s.label)}</b>${md(s.text)}</div>`).join('')}</div>`;
+  if (c.steps) h += `<ol class="steps">${c.steps.map(s => `<li class="${s.bad ? 'badstep' : ''}">${md(s.text)}</li>`).join('')}</ol>`;
+  if (c.command) h += `<pre class="inline">${esc(c.command)}</pre>`;
+  if (view) h += code(view);
+  if (c.ask) h += `<p class="ask">${md(c.ask)}</p>`;
+  return h + `<div class="acts"><button data-v="ok">✓ Holds</button><button data-v="fix">✗ Needs work</button><span class="mute"></span></div></div>`;
+}
+
+/* ---------- pages ---------- */
+const branchOfPage = {}, branchById = {};
+(D.branches || []).forEach(b => { branchById[b.id] = b; b.pages.forEach(p => branchOfPage[p.id] = b); });
+const journeyPages = D.journey.filter(s => !s.grey);
+const MAIN = ['cover', ...(D.news && D.news.length ? ['new'] : []), ...journeyPages.map(p => p.id), 'behind', 'end'];
+
+function tests(p, x) {
+  const items = (x.tests || []).map(t => `<li class="${t.status}"><span class="b">${t.status}</span><div><b>${esc(t.name)}</b> <span class="mute">${esc(t.file)}</span>${t.proves ? '<br>' + md(t.proves) : ''}${fold('code', code(t.code), 'tcode')}</div></li>`);
+  (p.untested || []).forEach(u => items.push(`<li class="notest"><span class="b">no test</span><div><b>${md(u.what)}</b><br>${md(u.text)}${u.pin ? ` <a href="#" data-go-pin="${esc(u.pin)}">See the review point</a>` : ''}</div></li>`));
+  if (!items.length) return '';
+  const n = c => items.filter(i => i.startsWith(`<li class="${c}"`)).length, parts = [];
+  ['new', 'changed', 'existing'].forEach(k => { if (n(k)) parts.push(n(k) + ' ' + k); });
+  if (n('notest')) parts.push('⚠ ' + n('notest') + (n('notest') > 1 ? ' gaps' : ' gap'));
+  return `<details class="tests"><summary>How is it tested<span class="tc">· ${parts.join(' · ')}</span></summary><ul class="tl">${items.join('')}</ul></details>`;
+}
+function why(ws) {
+  if (!ws || !ws.length) return '';
+  return fold('Why like this?', ws.map(w => `<p><b>${md(w.title)}</b> ${md(w.text)}` +
+    (w.proof ? ` <span class="proof">✓ ${md(w.proof)}</span>` : w.claim ? ' <span class="claim">⚠ claim, not proven</span>' : '') +
+    ` <span class="mute">From ${md(w.from)}.</span></p>` +
+    (w.alternatives && w.alternatives.length ? `<ul>${w.alternatives.map(a => `<li>${md(a)}</li>`).join('')}</ul>` : '')).join(''));
+}
+function users(p, x) {
+  if (!x.users) return '';
+  const list = Object.entries(x.users);
+  const names = (p.symbols || []).map(s => `<code>${esc(s)}</code>`).join(', ');
+  return `<div class="users"><span class="lbl">🔗 Who else uses this</span>` + (list.length
+    ? `Code outside this journey also uses ${names}: ${list.map(([f, l]) => `<code title="${esc(f)}:${l}">${esc(short(f))}:${l}</code>`).join(', ')}.`
+    : `No code outside this journey uses ${names}.`) + '</div>';
+}
+const unshown = x => x.unshown && x.unshown.length ? fold(`👀 Not shown on any page · ${x.unshown.length} part${x.unshown.length > 1 ? 's' : ''}`,
+  '<p class="mute">This changed code is on no page. Nobody explains it. Read it yourself.</p>' + x.unshown.map(code).join(''), 'unflagged') : '';
+
+function page(p) {
+  const x = X[p.id], b = branchOfPage[p.id];
+  let h = `<section class="page" data-id="${p.id}"><p class="kick">${b ? `<span class="br">⑂ ${esc(b.label)} · </span>` : ''}${esc(p.kick || p.g)}</p>`;
+  h += `<h1>${md(p.title)}${D.heart === p.id ? ' <span class="heart">❤ the heart</span>' : ''}</h1>`;
+  if (p.sub) h += `<p class="sub">${md(p.sub)}</p>`;
+  h += pictures(p.pictures);
+  if (p.contract) h += `<div class="contract"><div class="lbl">${md(p.contract.label)}</div>${(p.contract.before || []).map(l => `<code class="d">- ${esc(l)}</code>`).join('')}${p.contract.after.map(l => `<code class="a">+ ${esc(l)}</code>`).join('')}</div>`;
+  h += users(p, x);
+  h += fold('Show me the code', x.code.map(code).join(''));
+  h += tests(p, x) + why(p.why) + unshown(x);
+  h += (p.checks || []).map(c => check(c, x.checkCode[c.id])).join('') + x.findings.map(f => check(f, f.view)).join('');
+  return h + '</section>';
+}
+function cover() {
+  const c = D.cover;
+  let h = `<section class="page" data-id="cover"><p class="kick">The problem</p><h1>${md(c.title)}</h1><p class="sub">${md(c.text)}</p>${pictures(c.pictures)}`;
+  h += `<div class="jump"><a class="heartbtn" href="#${D.heart}">❤ Jump to the heart of the change</a></div>`;
+  h += `<p class="src">` + (D.why === 'records' ? 'There is no session transcript. The <i>why</i> comes from the records: ADRs, commits, the ticket. ' : 'The <i>why</i> comes from the session. ')
+    + 'A statement without proof has the label <span class="claim">claim, not proven</span>.</p>';
+  if (D.tools.length) h += `<p class="src">Other checks that ran: ${D.tools.map(t => `<b>${esc(t.tool)}</b> (${esc(t.checked) || 'no scope given'}, ${t.count} finding${t.count === 1 ? '' : 's'})`).join('; ')}.</p>`;
+  else h += `<p class="src">No other tool checked this change.${D.rules.length ? ` This repo has written rules in ${D.rules.map(r => `<code>${esc(r)}</code>`).join(', ')}. Nobody checked the change against them.` : ''}</p>`;
+  return h + '</section>';
+}
+function news() {
+  if (!D.news || !D.news.length) return '';
+  return `<section class="page" data-id="new"><p class="kick">Before we start</p><h1>New in this book</h1><p class="sub">This change adds or renames ${D.news.length} thing${D.news.length > 1 ? 's' : ''}. The page that uses each one explains it.</p><div class="groups">` +
+    D.news.map(n => `<div class="grp"><b><code>${esc(n.name)}</code> · ${esc(n.kind)}</b><span>${md(n.text)}${n.page ? ` <a href="#${esc(n.page)}">→</a>` : ''}</span></div>`).join('') + '</div></section>';
+}
+function behind() {
+  const t = D.totals, x = X.behind;
+  let h = `<section class="page" data-id="behind"><p class="kick">Behind the scenes</p><h1>The files that you do not have to read</h1><p class="sub">This change has ${t.files} files. The journey shows ${t.shown}. This page explains the others.</p>`;
+  h += `<div class="groups">${(D.groups || []).map(g => `<div class="grp"><b>${md(g.name)}</b><span>${md(g.text)}</span></div>`).join('')}</div>`;
+  h += unshown(x) + x.findings.map(f => check(f, f.view)).join('');
+  return h + '</section>';
+}
+function end() {
+  return `<section class="page" data-id="end"><p class="kick">The end</p><h1>The whole story on one page</h1><p class="retell">${md(D.retell)}</p><div class="tally" id="tally"></div><div class="endmap" id="endmap"></div></section>`;
+}
+document.getElementById('t').textContent = D.title;
+document.getElementById('meta').textContent = D.meta || '';
+document.title = D.title + ' · storybook';
+document.getElementById('book').innerHTML = cover() + news() + journeyPages.map(page).join('') +
+  (D.branches || []).flatMap(b => b.pages.map(page)).join('') + behind() + end();
+document.querySelectorAll('.pics').forEach(el => el.style.gridTemplateColumns = `repeat(${el.children.length}, minmax(0, 1fr))`);
+
+/* ---------- review decisions, kept in this browser ---------- */
+const KEY = 'storybook:' + D.title, state = JSON.parse(localStorage.getItem(KEY) || '{}');
+const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const pinOf = id => state[id] || (document.querySelector(`[data-pin="${CSS.escape(id)}"]`).classList.contains('sev-ok') ? 'ok' : 'open');
+const pinsOn = pid => [...document.querySelectorAll(`.page[data-id="${pid}"] .check`)].map(c => c.dataset.pin);
+const dots = ids => ids.map(id => `<span class="dot ${pinOf(id)}"></span>`).join('');
+document.querySelectorAll('.check .acts').forEach(a => a.onclick = e => {
+  const v = e.target.dataset.v, id = a.closest('.check').dataset.pin; if (!v) return;
+  state[id] = state[id] === v ? undefined : v; save(); draw(); });
+
+/* ---------- navigation ---------- */
+const sections = [...document.querySelectorAll('.page')], byId = id => sections.find(p => p.dataset.id === id);
+let cur = byId(location.hash.slice(1)) ? location.hash.slice(1) : 'cover';
+function next() {
+  const b = branchOfPage[cur];
+  if (b) { const i = b.pages.findIndex(p => p.id === cur); return i < b.pages.length - 1 ? b.pages[i + 1].id : MAIN[MAIN.indexOf(b.from) + 1]; }
+  return MAIN[Math.min(MAIN.indexOf(cur) + 1, MAIN.length - 1)];
+}
+function prev() {
+  const b = branchOfPage[cur];
+  if (b) { const i = b.pages.findIndex(p => p.id === cur); return i > 0 ? b.pages[i - 1].id : b.from; }
+  return MAIN[Math.max(MAIN.indexOf(cur) - 1, 0)];
+}
+function go(id) { if (!byId(id)) return; cur = id; history.replaceState(null, '', '#' + id); draw(); window.scrollTo(0, 0); }
+function stop(id, g, label, extraCls = '') {
+  return `<span class="stop ${cur === id ? 'on' : ''} ${extraCls}" data-go="${id}"><span class="g">${esc(g)}</span>${D.heart === id ? '❤ ' : ''}${esc(label)}${dots(pinsOn(id))}</span>`;
+}
+function draw() {
+  sections.forEach(p => p.classList.toggle('on', p.dataset.id === cur));
+  const link = '<span class="link"></span>', ob = branchOfPage[cur];
+  const cols = [];
+  if (D.news && D.news.length) cols.push(`<div class="mcol">${stop('new', 'Start', 'New in this book')}</div>`);
+  D.journey.forEach(s => {
+    if (s.grey) { cols.push(`<div class="mcol"><span class="stop grey" title="${esc(s.at)} · no change">${esc(s.grey)}</span></div>`); return; }
+    const chips = (D.branches || []).filter(b => b.from === s.id).map(b =>
+      `<span class="chip ${ob === b ? 'on' : ''}" data-go="${b.pages[0].id}">⑂ ${esc(b.label)}${dots(b.pages.flatMap(p => pinsOn(p.id)))}</span>`).join('');
+    cols.push(`<div class="mcol">${stop(s.id, s.g, s.label)}${chips}</div>`);
+  });
+  cols.push(`<div class="mcol">${stop('behind', ' ', 'Behind the scenes')}</div>`, `<div class="mcol">${stop('end', ' ', 'The end')}</div>`);
+  document.getElementById('map').innerHTML = cols.join(link);
+  document.querySelectorAll('.check').forEach(c => { const v = state[c.dataset.pin];
+    c.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === v));
+    c.querySelector('.acts .mute').textContent = v === 'ok' ? 'You: holds' : v === 'fix' ? 'You: needs work' : ''; });
+  document.getElementById('pos').textContent = ob ? `branch · page ${ob.pages.findIndex(p => p.id === cur) + 1} of ${ob.pages.length}` : `page ${MAIN.indexOf(cur) + 1} of ${MAIN.length}`;
+  if (cur === 'end') drawEnd();
+}
+function drawEnd() {
+  const all = [...document.querySelectorAll('.check')].map(c => c.dataset.pin), n = v => all.filter(id => pinOf(id) === v).length;
+  document.getElementById('tally').innerHTML = `<span><span class="dot open"></span> ${n('open')} open</span><span><span class="dot ok"></span> ${n('ok')} holds</span><span><span class="dot fix"></span> ${n('fix')} needs work</span>`;
+  const pins = ids => ids.map(p => `<div class="epin"><span class="dot ${pinOf(p)}"></span>${esc(document.querySelector(`[data-pin="${CSS.escape(p)}"] h3`).textContent)}</div>`).join('');
+  const row = (cls, g, t, bn, to, ps) => `<div class="erow ${cls}"${to ? ` data-go="${to}"` : ''}><div class="eg">${esc(g)}</div><div class="enode"></div><div class="ebody"><div class="et">${esc(t)}</div>${bn ? `<div class="ebn">${md(bn)}</div>` : ''}${ps}</div></div>`;
+  let h = '';
+  D.journey.forEach(s => {
+    if (s.grey) { h += row('egrey', '', s.grey, '', null, ''); return; }
+    h += row(D.heart === s.id ? 'eheart' : '', s.g, (D.heart === s.id ? '❤ ' : '') + s.label, s.bn, s.id, pins(pinsOn(s.id)));
+    (D.branches || []).filter(b => b.from === s.id).forEach(b =>
+      h += row('ebranch', '', '⑂ ' + b.label, b.bn, b.pages[0].id, pins(b.pages.flatMap(p => pinsOn(p.id)))));
+  });
+  const rest = pinsOn('behind');
+  if (rest.length) h += row('', '', 'Behind the scenes', '', 'behind', pins(rest));
+  document.getElementById('endmap').innerHTML = h;
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-go]'); if (t) { go(t.dataset.go); return; }
+  const a = e.target.closest('[data-go-pin]'); if (a) { e.preventDefault();
+    const c = document.querySelector(`[data-pin="${CSS.escape(a.dataset.goPin)}"]`); go(c.closest('.page').dataset.id); setTimeout(() => c.scrollIntoView({block: 'center'}), 50); }
+});
+document.getElementById('next').onclick = () => go(next());
+document.getElementById('prev').onclick = () => go(prev());
+document.addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(next()); if (e.key === 'ArrowLeft') go(prev()); });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (byId(h) && h !== cur) { cur = h; draw(); } });
+draw();
+</script>
+</body>
+</html>

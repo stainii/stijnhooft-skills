@@ -1,0 +1,98 @@
+// book.json: what you write. build.py checks it against the code and renders <book-dir>.html.
+//
+// Everything a script can find, it finds: changed files, the code behind a Ref, the tests that mention a page's
+// symbols, the other code that uses them, changed code no page shows, findings from other tools. Write only what a
+// script cannot know: the journey, the pictures, the *why*, and the review points.
+//
+// Text  plain text, never HTML: `code`, **bold** and *italic* are rendered. Follow WRITING.md.
+// Ref   "path:line" or "path:from-to" in the file as it is now. In a changed file, the page shows the diff of
+//       those lines; elsewhere, the lines as they are.
+// Id    [a-z0-9-]+, unique over pages, branches and review points.
+type Text = string; type Ref = string; type Id = string;
+
+interface Book {
+  title: string;                 // "#75 · The task that came back"
+  meta?: string;                 // "ADR-0022 · d7964ca"
+  why: "conversation" | "records"; // records: no transcript, the why comes from ADRs, commits, the ticket
+  cover: {
+    title: string;               // the problem as the user saw it
+    text: Text;                  // one or two sentences
+    pictures?: Panel[];          // the user's example, as they saw it
+  };
+  heart: Id;                     // the page that holds the core of the change
+  news?: { name: string; kind: "new" | "renamed" | "changed"; text: Text; page?: Id }[]; // "New in this book"
+  journey: (Page | Grey)[];      // the main journey in order: Given, When, Then ... back to what the user sees
+  branches?: Branch[];
+  groups?: { name: string; match: string[]; text: Text }[]; // "Behind the scenes": files no page shows (globs, ** ok)
+  retell: Text;                  // the last page: four sentences or fewer
+}
+
+interface Page {
+  id: Id;
+  g: "Given" | "When" | "Then";
+  label: string;                 // on the journey map: two or three words
+  bn?: Text;                     // one line of before → now, on the last page
+  kick?: string;                 // the line above the title: "Then · one hour later, the due check asks"
+  title: string;
+  sub?: Text;                    // at most two short sentences
+  pictures?: Panel[];            // side by side; before and now for a bug fix or a changed feature
+  contract?: { label: Text; before?: string[]; after: string[] }; // what this layer hands to the next
+  code: Ref[];                   // "Show me the code": every changed line this page is about
+  symbols?: string[];            // names in this page's code (methods, types, fields): finds tests and other users
+  why?: Why[];
+  tests?: { at: Ref; proves: Text }[]; // the tests that matter, with what each proves (others are listed by name)
+  untested?: { what: string; text: Text; pin?: Id }[]; // what no test covers
+  checks?: Check[];              // review points, on the page where they arise
+}
+
+interface Grey { grey: string; at: Ref } // a layer the journey passes, unchanged: a dot on the map, no page
+
+interface Branch {
+  id: Id;
+  from: Id;                      // the page where the journey forks
+  label: string;                 // "Cancel instead"
+  bn?: Text;
+  pages: Page[];                 // one to three; "next" after the last returns to the journey
+}
+
+interface Panel {
+  label?: string;                // "Before", "Now", "Phone → back-end"
+  tone?: "before" | "now";
+  big?: Text;                    // a large line: "fired 6 March"
+  note?: Text;                   // a small line under it
+  timeline?: Timeline;
+  flow?: string[];               // boxes with arrows between them
+  rows?: [left: string, right: string, tone?: Tone][]; // a list, like the user's screen
+  table?: { head: string[]; rows: string[][] };
+  code?: string;                 // a few characters of code or JSON, shown as is
+}
+
+interface Timeline {             // dates YYYY-MM-DD
+  from: string; to: string;
+  marks?: { at: string; text: string; tone?: Tone }[];
+  spans?: { from: string; to: string; text: string; tone?: Tone }[];
+  arrows?: { from: string; to: string; text: string; tone?: Tone }[];
+}
+type Tone = "good" | "bad" | "n";
+
+interface Why {
+  title: string;                 // "One record with two dates, not two methods."
+  text: Text;
+  from: string;                  // where the reason comes from: "you", "the agent", "ADR-0022", "the commit message"
+  proof?: Ref | string;          // a Ref, or a test or fixture by name
+  claim?: true;                  // no proof: the page shows "claim, not proven"
+  alternatives?: Text[];         // each rejected alternative and why it lost
+}
+
+interface Check {
+  id: Id;
+  sev: "high" | "med" | "low" | "ok"; // ok: checked, holds
+  kind: string;                  // "assumption", "behaviour change", "agent default", "one-way door", ...
+  title: string;                 // a question or a claim to check
+  text?: Text;
+  says?: { label: string; text: Text }; does?: { label: string; text: Text }; // side by side
+  steps?: { text: Text; bad?: true }[]; // a scenario; mark the step where it goes wrong
+  code?: Ref;
+  command?: string;              // a query or command that settles it
+  ask: Text;                     // "Your decision: ...?" Not needed when sev is ok.
+}

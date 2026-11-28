@@ -1,0 +1,116 @@
+# storybook
+
+A skill for [Claude Code](https://claude.com/claude-code). It turns the code that an agent changed
+into a picture book, so you can review it and take ownership of it.
+
+The diff shows *what* changed. It does not show *why*, which other options there were, or how the
+pieces fit together. Reading a diff file by file, you lose the thread. This skill tells the change
+as one story: it starts where the work starts, goes down through the code, and comes back up to
+what the user sees.
+
+## What you get
+
+One web page per session or branch, which you read page by page:
+
+- **The cover**: the problem, as the user saw it.
+- **New in this book**: the new and renamed things you will meet.
+- **The journey**: one page per step, written as *Given*, *When*, *Then*. It starts at an entry
+  point (an endpoint, a command, a scheduled job, an event, a tap in the app) and follows the code
+  down and back up. A layer without changes is a small dot on the map, not a page.
+- **Branches**: other scenarios, such as "what if you cancel instead?". They split off the page
+  where they differ.
+- **Behind the scenes**: the files you do not have to read, with one line each.
+- **The end**: the whole journey on one page, with all review points.
+
+Each page is mostly a picture: before and now side by side, a timeline, the user's screen. The
+text is short, in Simplified Technical English, with the words your project already uses. Under
+each page you can open:
+
+- **Show me the code**: the real changed lines, taken from git.
+- **How is it tested**: the tests that cover this code (new, changed, existing), and what has no
+  test.
+- **Why like this?**: the reason for each decision, who took it, and the alternatives.
+- **Who else uses this**: other code that uses the same names. That is where a change can break
+  something far away.
+- **Not shown on any page**: changed code the story does not explain. Read it yourself.
+
+**Review points** sit on the page where they arise. Each one asks for your decision. You tick
+*holds* or *needs work*; the map and the last page show what is still open. The heart of the change
+has a ❤, and the cover jumps there.
+
+## How to use
+
+Run the skill yourself at the end of a session, before you close the conversation:
+
+| Command | What it does |
+|---|---|
+| `/storybook session` | A book about what changed in this session |
+| `/storybook ticket` | A book about the whole branch. If your branch builds on another feature branch, the skill asks which branch to compare with |
+
+The skill writes the books to `.claude/storybooks/` in your repo: `<name>.html` is the book, and the
+folder `<name>/` holds the data behind it. The skill checks that git ignores this folder. It asks
+you before it writes anywhere else.
+
+The skill does not run on its own, on purpose: after the session ends, the conversation is gone,
+and the *why* with it.
+
+### Why you can trust the book
+
+- **A script checks the book against the code** before it makes the page. A changed file that no
+  page shows, or a line that does not exist, stops the build.
+- **The code on the page comes from git.** The agent does not type it again.
+- **Every claim shows its proof**, or the label *claim, not proven*.
+- **Decisions that the agent took on its own** become review points.
+- **Scripts find the tests and the other users of the code**, not the agent. That costs no tokens.
+
+### Other tools
+
+Storybook presents a change; it does not hunt for problems. Other tools can: a code review, a
+check for copies the change left behind, manual tests. When such a tool writes a
+`*.findings.json` file into the book's folder, each finding appears as a review point on the page
+that shows its code. See [FINDINGS.md](FINDINGS.md). No other tool or skill is needed.
+
+## How to install
+
+You need the [`skills`](https://github.com/vercel-labs/skills) tool, `git`, and `python3`. On
+Windows, use `py -3` if `python3` opens the Microsoft Store.
+
+```bash
+npx skills add stainii/stijnhooft-skills --skill storybook -g
+```
+
+Without `-g`, it installs the skill only in this project.
+
+## How to contribute
+
+```bash
+ln -s ~/projecten/stijnhooft-skills/skills/storybook ~/.claude/skills/storybook
+```
+
+### Files
+
+| File | What it is |
+|---|---|
+| `SKILL.md` | The steps the agent follows |
+| `book.schema.ts` | The format of `book.json`, the only file the agent writes |
+| `WRITING.md` | How the agent writes the text of a book |
+| `FINDINGS.md` | The format other tools use to add review points |
+| `scripts/gather.py` | Measures the change and writes `facts.json` |
+| `scripts/scan.py` | Finds the tests and other users per page, and the code no page shows |
+| `scripts/build.py` | Checks the book against the code, then makes the page |
+| `scripts/source.py` | Reads the code and the diff from git |
+| `template.html` | The design of the book, in light and dark mode |
+
+The tests are in [`tests/storybook`](../../tests/storybook). Run them from the main folder of the
+repo:
+
+```bash
+python3 -m unittest discover -s tests/storybook
+```
+
+## Thanks to
+
+- The research behind the design is in [docs/research/code-review.md](../../docs/research/code-review.md).
+- The pictures and the *Evidence* idea come from HumanLayer's
+  [show-me](https://www.humanlayer.com/blog/show-me-skill) skill and Matt Pocock's `/pr` skill, by
+  way of session-guide.
