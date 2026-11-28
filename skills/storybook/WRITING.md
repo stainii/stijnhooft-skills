@@ -62,9 +62,10 @@ These two pages are where a reader decides to start, and what they remember.
   Those go on the pages. This also holds when the why comes from the records, and the records talk
   like the code.
 - The cover's **answer** is the change in one sentence, the conclusion first: "A min/max task now
-  counts from the day you close it."
-- The **retelling** on the last page is at most four sentences. A reviewer reads it out to a
-  colleague in 30 seconds.
+  counts from the day you close it." With lines, each line also has its own answer, and the cover's
+  answer says what they share, or is left out.
+- The **retelling** on the last page is at most four sentences, or two per line in a book with
+  lines. A reviewer reads it out to a colleague in 30 seconds.
 
 ## Done when
 

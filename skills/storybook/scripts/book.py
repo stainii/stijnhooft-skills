@@ -4,10 +4,11 @@ import re
 
 from source import Span
 
-REQUIRED = ["title", "why", "cover", "heart", "journey", "retell"]
+REQUIRED = ["title", "why", "cover", "retell"]
 RESERVED = {"cover", "new", "behind", "end"}  # the pages every book has; a page, branch or review point with one of these ids is lost
 SENTENCE = re.compile(r"[^.!?]+[.!?]+(?=\s|$)")
 LONG_SENTENCE = 25
+WORDS = {4: "four", 6: "six", 8: "eight", 10: "ten"}
 
 # A guess at the layer of the code, from its path. The agent's "layer" beats it. First choice: the folder closest to
 # the file whose name is a layer word, as the repo spells it ("repository", "scheduler"). Else the first match below.
@@ -31,7 +32,35 @@ LAYERS = [
 
 
 def load(book_dir):
-    return json.loads((book_dir / "book.json").read_text(encoding="utf-8"))
+    return normalize(json.loads((book_dir / "book.json").read_text(encoding="utf-8")))
+
+
+def normalize(book):
+    """One journey for the scripts and the page: a book with lines has their journeys end to end, each stop marked
+    with its line, and "lines" becomes where each one starts and ends. A book with one journey is one line."""
+    if "lines" not in book:
+        if "heart" not in book or "journey" not in book:
+            return book
+        book["lines"] = [{"id": None, "name": None, "answer": book["cover"].get("answer"), "heart": book["heart"],
+                          "journey": book["journey"], "branches": book.get("branches", [])}]
+        book["multi"] = False
+    else:
+        book["multi"] = True
+    journey, branches, meta = [], [], []
+    for n, line in enumerate(book["lines"]):
+        stops = line.get("journey") or []
+        for stop in stops:
+            stop["line"] = n
+        for b in line.get("branches", []):
+            b["line"] = n
+            for p in b.get("pages", []):
+                p["line"] = n
+        meta.append({"id": line.get("id"), "name": line.get("name"), "answer": line.get("answer"),
+                     "heart": line.get("heart"), "from": len(journey), "to": len(journey) + len(stops)})
+        journey += stops
+        branches += line.get("branches", [])
+    book.update(journey=journey, branches=branches, lines=meta, heart=meta[0]["heart"] if meta else None)
+    return book
 
 
 def is_page(stop):
@@ -112,11 +141,16 @@ def problems(book, facts, source):
     """Everything that stops the build: (problems, notes). Notes are WRITING.md guidelines the book breaks."""
     out, notes = [], []
     missing = [k for k in REQUIRED if k not in book]
+    if "lines" not in book:
+        missing += [k for k in ("heart", "journey") if k not in book]
     if missing:
         return [f"book.json: missing {', '.join(missing)} (see book.schema.ts)"], notes
 
     all_pages = pages(book)
     ids = [p.get("id") for p in all_pages] + [b.get("id") for b in book.get("branches", [])]
+    if book.get("multi"):
+        ids += [line.get("id") for line in book["lines"]]
+        _lines(book, all_pages, out)
     checks = [c for p in all_pages for c in p.get("checks", [])]
     ids += [c.get("id") for c in checks]
     for i in sorted({i for i in ids if ids.count(i) > 1}):
@@ -124,7 +158,7 @@ def problems(book, facts, source):
     for i in sorted({i for i in ids if i in RESERVED}):
         out.append(f"id {i!r} is the book's own page: pick another id")
     page_ids = {p.get("id") for p in all_pages}
-    if book["heart"] not in page_ids:
+    if not book.get("multi") and book["heart"] not in page_ids:
         out.append(f"heart: {book['heart']!r} is not a page")
     for b in book.get("branches", []):
         if b.get("from") not in page_ids:
@@ -170,8 +204,9 @@ def problems(book, facts, source):
 
     if len(sentences(book["cover"].get("answer"))) > 1:
         notes.append("cover: the answer has more than one sentence")
-    if len(sentences(book["retell"])) > 4:
-        out.append("retell: more than four sentences")
+    most = max(4, 2 * len(book["lines"])) if book.get("multi") else 4
+    if len(sentences(book["retell"])) > most:
+        out.append(f"retell: more than {WORDS.get(most, most)} sentences")
 
     shown = {Span.parse(r).path for p in all_pages for r in code_refs(p) if Span.parse(r)}
     shown |= {Span.parse(s["at"]).path for s in book["journey"] if "grey" in s and Span.parse(s.get("at"))}
@@ -182,6 +217,31 @@ def problems(book, facts, source):
             continue
         out.append(f"{path}: changed, but no page shows it and no group explains it")
     return out, notes
+
+
+def _lines(book, all_pages, out):
+    """Each line has a name, an answer, a journey and its own heart; a branch forks from its own line. Three lines
+    or more is probably more than one change: a review point of kind "split" must ask."""
+    for line in book["lines"]:
+        where = f"line {line.get('id')}"
+        for k in ("id", "name", "answer", "heart"):
+            if not line.get(k):
+                out.append(f"{where}: missing {k}")
+        if line["from"] == line["to"]:
+            out.append(f"{where}: an empty journey")
+        own = {s.get("id") for s in book["journey"][line["from"]:line["to"]] if is_page(s)}
+        own |= {p.get("id") for b in book["branches"] if b.get("line") == book["lines"].index(line) for p in b.get("pages", [])}
+        if line.get("heart") and line["heart"] not in own:
+            out.append(f"{where}: heart {line['heart']!r} is not a page of this line")
+    for b in book["branches"]:
+        line = book["lines"][b["line"]]
+        if b.get("from") not in {s.get("id") for s in book["journey"][line["from"]:line["to"]]}:
+            out.append(f"branch {b.get('id')}: forks from {b.get('from')!r}, which is not on line {line.get('id')}")
+    if len(book["lines"]) == 1:
+        out.append("lines: only one line: write heart and journey instead")
+    if len(book["lines"]) > 2 and not any("split" in (c.get("kind") or "") for p in all_pages for c in p.get("checks", [])):
+        out.append(f"lines: {len(book['lines'])} journeys that do not meet: add a review point of kind \"split\" "
+                   "that asks whether to split this change")
 
 
 def _place(ref, where, source, out):

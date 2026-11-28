@@ -7,7 +7,7 @@
 // Text  plain text, never HTML: `code`, **bold** and *italic* are rendered. Follow WRITING.md.
 // Ref   "path:line" or "path:from-to" in the file as it is now. In a changed file, the page shows the diff of
 //       those lines; elsewhere, the lines as they are.
-// Id    [a-z0-9-]+, unique over pages, branches and review points; not cover, new, behind or end (the book's own pages).
+// Id    [a-z0-9-]+, unique over lines, pages, branches and review points; not cover, new, behind or end (the book's own pages).
 type Text = string; type Ref = string; type Id = string;
 
 interface Book {
@@ -20,12 +20,26 @@ interface Book {
     answer?: Text;               // the change in one sentence, the conclusion first: "A min/max task now counts from the day you close it."
     pictures?: Panel[];          // the user's example, as they saw it: a before and a now panel
   };
-  heart: Id;                     // the page that holds the core of the change
   news?: { name: string; kind: "new" | "renamed" | "changed"; text: Text; page?: Id }[]; // "New in this book"
-  journey: (Page | Grey | Gone)[]; // the main journey in order: Given, When, Then ... back to what the user sees
+  // One journey: heart, journey and branches. Two or more journeys that do not meet: lines instead.
+  heart?: Id;                    // the page that holds the core of the change
+  journey?: (Page | Grey | Gone)[]; // the main journey in order: Given, When, Then ... back to what the user sees
   branches?: Branch[];
+  lines?: Line[];                // the journeys of a change that holds more than one, each a line on the metro map
   groups?: { name: string; match: string[]; text: Text }[]; // "Behind the scenes": files no page shows (globs, ** ok)
-  retell: Text;                  // the last page: four sentences or fewer
+  retell: Text;                  // the last page: four sentences or fewer; with lines, two per line
+}
+
+// A journey of its own: it shares no entry point with the others, and does not meet them on the way. A journey that
+// only takes another path somewhere is one journey with a branch. Three lines or more: the change is probably more
+// than one change, and a review point of kind "split" asks the reviewer whether to split it.
+interface Line {
+  id: Id;
+  name: string;                  // on the map and above each page: two to four words, "Closing a task", "The dialog order"
+  answer: Text;                  // this line's change in one sentence, the conclusion first
+  heart: Id;                     // a page of this line
+  journey: (Page | Grey | Gone)[];
+  branches?: Branch[];           // each forks from a page of this line
 }
 
 interface Page {

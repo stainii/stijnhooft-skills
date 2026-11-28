@@ -93,6 +93,22 @@ def book(**overrides):
     return data
 
 
+def lines_book(**overrides):
+    """A change with two journeys that never meet: the discount, and a method of its own."""
+    one = book()
+    data = {k: v for k, v in one.items() if k not in ("heart", "journey")}
+    data["lines"] = [
+        {"id": "deal", "name": "The discount", "answer": "An order above 100 euro gets 10 euro off.",
+         "heart": "discount", "journey": one["journey"]},
+        {"id": "side", "name": "The magic number", "answer": "An order can now say 42.", "heart": "extra",
+         "journey": [{"id": "extra", "g": "When", "label": "Magic", "title": "The order says 42",
+                      "code": [f"{ORDER}:14-16"]}]},
+    ]
+    data["retell"] = "You order for 200 euro. You get 10 euro off. The order also says 42."
+    data.update(overrides)
+    return data
+
+
 def page_data(repo, book_dir="books/b"):
     html = (repo.root / f"{book_dir}.html").read_text(encoding="utf-8")
     m = re.search(r'<script id="book-data" type="application/json">(.*?)</script>', html, re.S)
@@ -164,6 +180,49 @@ class StorybookTest(unittest.TestCase):
         data["journey"][2]["checks"][0]["id"] = "order"
 
         self.assertProblem(self.build(data), "id 'order' is used twice")
+
+    # --- a change with more than one journey
+
+    def test_lines_are_one_journey_end_to_end_and_say_where_each_starts(self):
+        self.assertBuilds(self.build(lines_book()))
+        data = page_data(self.repo)
+        self.assertEqual([s.get("id") or s.get("grey") for s in data["journey"]], ["order", "Checkout", "discount", "extra"])
+        self.assertEqual([(l["id"], l["heart"], l["from"], l["to"]) for l in data["lines"]],
+                         [("deal", "discount", 0, 3), ("side", "extra", 3, 4)])
+        self.assertTrue(data["multi"])
+
+    def test_a_book_with_one_journey_is_one_line(self):
+        self.assertBuilds(self.build(book()))
+        data = page_data(self.repo)
+        self.assertFalse(data["multi"])
+        self.assertEqual([(l["heart"], l["from"], l["to"]) for l in data["lines"]], [("discount", 0, 3)])
+
+    def test_a_line_whose_heart_is_on_another_line_stops_the_build(self):
+        data = lines_book()
+        data["lines"][1]["heart"] = "discount"
+        self.assertProblem(self.build(data), "line side: heart 'discount' is not a page of this line")
+
+    def test_a_branch_that_forks_from_another_line_stops_the_build(self):
+        data = lines_book()
+        data["lines"][1]["branches"] = [{"id": "b", "from": "discount", "label": "Elsewhere",
+                                         "pages": [{"id": "b-1", "g": "Given", "label": "B", "title": "B", "code": [f"{ORDER}:14-16"]}]}]
+        self.assertProblem(self.build(data), "branch b: forks from 'discount', which is not on line side")
+
+    def test_three_lines_ask_whether_to_split_the_change(self):
+        data = lines_book()
+        data["lines"].append({"id": "third", "name": "A third", "answer": "It totals.", "heart": "again",
+                              "journey": [{"id": "again", "g": "When", "label": "Total", "title": "Total",
+                                           "code": [f"{ORDER}:6-8"]}]})
+        self.assertProblem(self.build(data), 'lines: 3 journeys that do not meet: add a review point of kind "split"')
+
+        data["lines"][2]["journey"][0]["checks"] = [{"id": "split", "sev": "med", "kind": "split",
+                                                     "title": "Is this three changes?", "ask": "Your decision: split it, or keep one PR?"}]
+        self.assertBuilds(self.build(data))
+
+    def test_one_line_is_a_journey_not_lines(self):
+        data = lines_book()
+        data["lines"] = data["lines"][:1]
+        self.assertProblem(self.build(data), "lines: only one line: write heart and journey instead")
 
     def test_an_id_of_the_books_own_pages_stops_the_build(self):
         data = book()
