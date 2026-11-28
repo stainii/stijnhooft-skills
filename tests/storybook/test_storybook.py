@@ -165,6 +165,12 @@ class StorybookTest(unittest.TestCase):
 
         self.assertProblem(self.build(data), "id 'order' is used twice")
 
+    def test_an_id_of_the_books_own_pages_stops_the_build(self):
+        data = book()
+        data["journey"][2]["checks"][0]["id"] = "cover"
+
+        self.assertProblem(self.build(data), "id 'cover' is the book's own page: pick another id")
+
     def test_the_heart_must_be_a_page(self):
         self.assertProblem(self.build(book(heart="nowhere")), "heart: 'nowhere' is not a page")
 

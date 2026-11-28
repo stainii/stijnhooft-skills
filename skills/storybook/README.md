@@ -12,15 +12,15 @@ what the user sees.
 
 One web page per session or branch, which you read page by page:
 
-- **The cover**: the problem, as the user saw it, and the change in one sentence. Labels show
-  what the change applies to, and what it does not change.
+- **The cover**: the change in one sentence, the journey drawn as a metro map, and the problem
+  as a before and a now picture.
 - **New in this book**: the new and renamed things you will meet.
 - **The journey**: one page per step, written as *Given*, *When*, *Then*. It starts at an entry
   point (an endpoint, a command, a scheduled job, an event, a tap in the app) and follows the code
   down and back up. A layer without changes is a small dot on the map, not a page.
 - **Branches**: other scenarios, such as "what if you cancel instead?". They split off the page
   where they differ.
-- **Behind the scenes**: the files you do not have to read, with one line each.
+- **Behind the scenes**: the files the journey does not show, in groups that say what they do. They are part of the change, so you check them too.
 - **The end**: the whole journey on one page, with all review points.
 
 Each page is mostly a picture: before and now side by side, a timeline, the user's screen. The

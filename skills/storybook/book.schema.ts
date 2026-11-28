@@ -7,7 +7,7 @@
 // Text  plain text, never HTML: `code`, **bold** and *italic* are rendered. Follow WRITING.md.
 // Ref   "path:line" or "path:from-to" in the file as it is now. In a changed file, the page shows the diff of
 //       those lines; elsewhere, the lines as they are.
-// Id    [a-z0-9-]+, unique over pages, branches and review points.
+// Id    [a-z0-9-]+, unique over pages, branches and review points; not cover, new, behind or end (the book's own pages).
 type Text = string; type Ref = string; type Id = string;
 
 interface Book {
@@ -18,9 +18,7 @@ interface Book {
     title: string;               // the problem as the user saw it
     text: Text;                  // one or two sentences
     answer?: Text;               // the change in one sentence, the conclusion first: "A min/max task now counts from the day you close it."
-    applies?: string[];          // what the change touches, in a few words each: "min/max tasks", "the due check"
-    unchanged?: string[];        // what a reviewer may fear it touches, and it does not: "calendar tasks"
-    pictures?: Panel[];          // the user's example, as they saw it
+    pictures?: Panel[];          // the user's example, as they saw it: a before and a now panel
   };
   heart: Id;                     // the page that holds the core of the change
   news?: { name: string; kind: "new" | "renamed" | "changed"; text: Text; page?: Id }[]; // "New in this book"
