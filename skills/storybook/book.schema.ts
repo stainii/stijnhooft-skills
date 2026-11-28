@@ -7,7 +7,7 @@
 // Text  plain text, never HTML: `code`, **bold** and *italic* are rendered. Follow WRITING.md.
 // Ref   "path:line" or "path:from-to" in the file as it is now. In a changed file, the page shows the diff of
 //       those lines; elsewhere, the lines as they are.
-// Id    [a-z0-9-]+, unique over pages, branches and review points.
+// Id    [a-z0-9-]+, unique over pages, branches and review points; not cover, new, behind or end (the book's own pages).
 type Text = string; type Ref = string; type Id = string;
 
 interface Book {

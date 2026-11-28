@@ -5,6 +5,7 @@ import re
 from source import Span
 
 REQUIRED = ["title", "why", "cover", "heart", "journey", "retell"]
+RESERVED = {"cover", "new", "behind", "end"}  # the pages every book has; a page, branch or review point with one of these ids is lost
 SENTENCE = re.compile(r"[^.!?]+[.!?]+(?=\s|$)")
 LONG_SENTENCE = 25
 
@@ -120,6 +121,8 @@ def problems(book, facts, source):
     ids += [c.get("id") for c in checks]
     for i in sorted({i for i in ids if ids.count(i) > 1}):
         out.append(f"id {i!r} is used twice")
+    for i in sorted({i for i in ids if i in RESERVED}):
+        out.append(f"id {i!r} is the book's own page: pick another id")
     page_ids = {p.get("id") for p in all_pages}
     if book["heart"] not in page_ids:
         out.append(f"heart: {book['heart']!r} is not a page")
