@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gather  # noqa: E402
 import scan  # noqa: E402
-from book import code_refs, load, pages, problems  # noqa: E402
+from book import code_refs, layer, load, mark, pages, problems  # noqa: E402
 from source import Source, Span  # noqa: E402
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "template.html"
@@ -45,8 +45,9 @@ def home(span, all_pages):
     return "behind"
 
 
-def tests(page, root, source):
-    found = scan.tests_for(page, root, source)
+def tests(page, found, source):
+    """The page's tests: the ones the book names, with what each proves, then the ones the scan found for it."""
+    found = list(found)
     out = []
     for t in page.get("tests", []):
         span = Span.parse(t["at"])
@@ -89,22 +90,26 @@ def render_data(book, book_dir, facts, root, source):
     all_pages = pages(book)
     on_journey = {Span.parse(r).path for p in all_pages for r in code_refs(p) if Span.parse(r)}
     found, tools = finding_cards(book_dir, all_pages, source)
+    scanned = scan.per_page(all_pages, root, source, on_journey)
     extra = {"behind": {"unshown": [], "findings": found.get("behind", [])}}
     for p in all_pages:
         extra[p["id"]] = {
             "code": [view(source, Span.parse(r)) for r in p.get("code", [])],
-            "tests": tests(p, root, source),
-            "users": scan.users_of(p, root, on_journey, source.env) if p.get("symbols") else None,
+            "tests": tests(p, scanned[p["id"]]["tests"], source),
+            "users": scanned[p["id"]]["users"],
+            "elsewhere": scanned[p["id"]]["elsewhere"],
             "checkCode": {c["id"]: view(source, Span.parse(c["code"])) for c in p.get("checks", []) if c.get("code")},
             "findings": found.get(p["id"], []),
             "unshown": [],
+            "mark": mark(p, facts),
         }
     for path, ranges in scan.unshown(book, facts, source).items():
         target = home(Span(path, ranges[0][0], ranges[-1][1]), all_pages)
         for a, b in ranges:
             extra[target]["unshown"].append(view(source, Span(path, a, b), context=1))
     shown_files = {Span.parse(r).path for p in all_pages for r in p.get("code", []) if Span.parse(r)}
-    return {**book, "extra": extra, "tools": tools, "rules": [] if tools else scan.written_rules(root, source.env),
+    lanes = [{"layer": layer(s), "mark": mark(s, facts)} for s in book["journey"]]
+    return {**book, "extra": extra, "lanes": lanes, "tools": tools, "rules": [] if tools else scan.written_rules(root, source.env),
             "totals": {**facts["totals"], "shown": len(shown_files)}}
 
 

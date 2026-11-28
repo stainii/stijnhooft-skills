@@ -1,8 +1,9 @@
 import json
 import re
+import sys
 import unittest
 
-from helpers import GitSandbox
+from helpers import SCRIPTS, GitSandbox
 
 ORDER = "src/app/Order.java"
 ORDER_TEST = "src/test/app/OrderTest.java"
@@ -214,6 +215,63 @@ class StorybookTest(unittest.TestCase):
         self.assertBuilds(r)
         self.assertIn("note: page order: a sentence of 30 words", r.stdout)
 
+    def test_a_gone_stop_must_name_a_changed_or_deleted_file(self):
+        data = book()
+        data["journey"].insert(1, {"gone": "Old check", "was": "src/app/Nowhere.java"})
+
+        self.assertProblem(self.build(data), "gone stop 'Old check': was 'src/app/Nowhere.java', which is not a changed")
+
+    def test_a_cover_answer_longer_than_one_sentence_is_a_note(self):
+        cover = {"title": "t", "text": "t", "answer": "Big orders get 10 euro off. Small ones do not."}
+
+        r = self.build(book(cover=cover))
+
+        self.assertBuilds(r)
+        self.assertIn("note: cover: the answer has more than one sentence", r.stdout)
+
+    # --- the journey map
+
+    def test_each_stop_gets_a_lane_guessed_from_its_path_unless_the_book_names_it(self):
+        self.repo.write("src/app/api/OrderController.java", "class OrderController {}\n")
+        data = book(groups=[{"name": "Rest", "match": ["src/test/**", "src/app/api/**"], "text": "t"}])
+        data["journey"][1]["at"] = "src/app/api/OrderController.java:1"
+        data["journey"][2]["layer"] = "Shop"
+        self.assertBuilds(self.build(data))
+
+        self.assertEqual([lane["layer"] for lane in page_data(self.repo)["lanes"]], ["Other", "API", "Shop"])
+
+    def test_a_guessed_lane_is_the_repos_own_folder_name_closest_to_the_file(self):
+        sys.path.insert(0, str(SCRIPTS))
+        from book import guess_layer
+
+        self.assertEqual(guess_layer("task/repository/TaskQueries.java"), "Repository")
+        self.assertEqual(guess_layer("app/domain/services/x/Clock.java"), "Services")
+        self.assertEqual(guess_layer("src/api/orders.ts"), "API")
+        self.assertEqual(guess_layer("db/V12__closed_on.sql"), "DB")
+        self.assertEqual(guess_layer("src/app/OrderController.java"), "API")  # no layer folder: the fixed list
+
+    def test_each_stop_is_marked_by_what_the_change_did_to_it(self):
+        self.repo.write("src/app/Coupon.java", "class Coupon {\n  int off() { return 5; }\n}\n")
+        data = book()
+        data["journey"].append({"id": "coupon", "g": "Then", "label": "Coupon", "title": "A coupon",
+                                "code": ["src/app/Coupon.java:2-2"]})
+        data["journey"].append({"gone": "Old check", "was": ORDER})
+        self.assertBuilds(self.build(data))
+        data = page_data(self.repo)
+
+        self.assertEqual([lane["mark"] for lane in data["lanes"]], ["changed", "same", "changed", "added", "removed"])
+        self.assertEqual(data["extra"]["coupon"]["mark"], "added")
+
+    def test_scan_prints_each_stops_lane_and_whether_it_is_a_guess(self):
+        self.repo.gather("--base", self.base)
+        data = book()
+        data["journey"][2]["layer"] = "Shop"
+        self.repo.write_book(data)
+
+        r = self.repo.scan()
+
+        self.assertIn("layers: order [Other, guessed] → Checkout [Other, guessed] → discount [Shop]", r.stdout)
+
     # --- what the scripts find
 
     def test_tests_that_use_a_pages_symbols_are_found_new_first_then_changed_then_existing(self):
@@ -330,3 +388,103 @@ class GatherTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+FOLD_JAVA = "src/app/Fold.java"
+FOLD_TS = "web/fold.ts"
+
+
+def fold_book():
+    return {
+        "title": "T-2 · Folds", "why": "conversation",
+        "cover": {"title": "Folds skip voids", "text": "A void slot broke the fold."},
+        "heart": "java",
+        "journey": [
+            {"id": "ts", "g": "When", "label": "Web fold", "title": "The web folds the slots",
+             "code": [f"{FOLD_TS}:1-3"], "symbols": ["foldOf"]},
+            {"id": "java", "g": "Then", "label": "Server fold", "title": "The server folds the slots",
+             "code": [f"{FOLD_JAVA}:1-5"], "symbols": ["foldOf"]},
+        ],
+        "groups": [{"name": "Tests", "match": ["src/test/**"], "text": "On the page they prove."}],
+        "retell": "The web folds the slots. The server folds the slots.",
+    }
+
+
+class SharedSymbolTest(unittest.TestCase):
+    """Two pages that share a symbol, a file that only names it in a comment or string, and a new fixture."""
+
+    def setUp(self):
+        self.repo = GitSandbox()
+        self.repo.write(FOLD_JAVA, "class Fold {\n    static int foldOf(int[] xs) {\n        return 0;\n    }\n}\n")
+        self.repo.write(FOLD_TS, "export function foldOf(xs) {\n  return 0;\n}\n")
+        self.repo.write("src/test/app/FoldTest.java", "class FoldTest {\n    @Test\n    void foldsNothing() {\n"
+                                                      "        assertEquals(0, Fold.foldOf(new int[0]));\n    }\n}\n")
+        self.repo.write("web/fold.spec.ts", "it('folds nothing', () => {\n  expect(foldOf([])).toBe(0);\n});\n")
+        self.repo.write("src/app/Portal.java", "class Portal { int x = Fold.foldOf(null); }\n")
+        self.repo.write("web/portal.ts", "const x = foldOf([]);\n")
+        self.repo.write("src/app/PortalIds.java", "class PortalIds {\n    // unlike foldOf, ids never fold\n"
+                                                  "    /* foldOf */ String name = \"foldOf\";\n"
+                                                  "    int foldOfCount;\n}\n")
+        self.repo.write("src/test/app/FiringFixturesTest.java",
+                        "class FiringFixturesTest {\n    @Test\n    void runsEveryFixture() {\n"
+                        "        for (File f : dir(\"firing-fixtures\")) {\n            Fold.foldOf(read(f));\n"
+                        "        }\n    }\n}\n")
+        self.repo.write("src/test/resources/firing-fixtures/01-old.json", "{}\n")
+        self.base = self.repo.commit("base")
+        self.repo.write(FOLD_JAVA, "class Fold {\n    static int foldOf(int[] xs) {\n        return 1;\n    }\n}\n")
+        self.repo.write(FOLD_TS, "export function foldOf(xs) {\n  return 1;\n}\n")
+        self.repo.write("src/test/resources/firing-fixtures/16-void-slot.json", "{\"slots\": [null]}\n")
+
+    def tearDown(self):
+        self.repo.close()
+
+    def extra(self):
+        self.repo.gather("--base", self.base)
+        self.repo.write_book(fold_book())
+        r = self.repo.build()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return page_data(self.repo)["extra"]
+
+    def test_a_test_shared_by_two_pages_is_on_the_page_of_its_own_language_only(self):
+        extra = self.extra()
+
+        self.assertEqual([t["file"] for t in extra["ts"]["tests"]], ["fold.spec.ts"])
+        self.assertNotIn("fold.spec.ts", [t["file"] for t in extra["java"]["tests"]])
+        self.assertEqual(extra["ts"]["elsewhere"]["src/test/app/FoldTest.java"], "java")
+
+    def test_a_caller_shared_by_two_pages_is_on_the_page_of_its_own_language_only(self):
+        extra = self.extra()
+
+        self.assertEqual(extra["ts"]["users"], {"web/portal.ts": 1})
+        self.assertEqual(extra["java"]["users"], {"src/app/Portal.java": 1})
+        self.assertEqual(extra["java"]["elsewhere"]["web/portal.ts"], "ts")
+
+    def test_a_file_that_names_a_symbol_only_in_comments_strings_or_longer_names_is_not_a_caller(self):
+        extra = self.extra()
+
+        self.assertNotIn("src/app/PortalIds.java", extra["java"]["users"])
+        self.assertNotIn("src/app/PortalIds.java", extra["ts"]["users"])
+
+    def test_a_new_fixture_in_a_folder_an_unchanged_test_names_is_a_new_entry(self):
+        tests = self.extra()["java"]["tests"]
+
+        self.assertIn(("Fixture 16-void-slot.json", "new"), [(t["name"], t["status"]) for t in tests])
+        self.assertNotIn("Fixture 01-old.json", [t["name"] for t in tests])
+        self.assertIn(("Runs every fixture", "existing"), [(t["name"], t["status"]) for t in tests])
+
+    def test_a_fixture_that_two_test_files_read_is_listed_once(self):
+        self.repo.write("src/test/app/FixtureOrderTest.java",
+                        "class FixtureOrderTest {\n    @Test\n    void anyOrder() {\n"
+                        "        Fold.foldOf(all(\"firing-fixtures\"));\n    }\n}\n")
+        tests = self.extra()["java"]["tests"]
+
+        self.assertEqual([t["name"] for t in tests].count("Fixture 16-void-slot.json"), 1)
+
+    def test_scan_prints_a_shared_test_once_and_points_the_other_page_to_it(self):
+        self.repo.gather("--base", self.base)
+        self.repo.write_book(fold_book())
+
+        out = self.repo.scan().stdout
+
+        self.assertEqual(out.count("src/test/app/FoldTest.java:"), 1, out)
+        self.assertIn("see page java: src/test/app/FoldTest.java", out)

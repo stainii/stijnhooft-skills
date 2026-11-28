@@ -46,7 +46,7 @@ files. Ask the user "Compare with `<default branch>`?" in one line. If it also s
 name the other branches and ask which to compare with. Then run `gather.py` again with the answer.
 
 Read code as **hunks, never the whole diff**: `git diff <base> -- <path>`, one read-tier file at a
-time. A skim or skip file needs its path, not its lines.
+time. `<base>` is the commit (sha) that `gather.py` printed, never a branch name: a branch moves. A skim or skip file needs its path, not its lines.
 
 Then the why: the ask, every decision, the dead ends, the user's corrections. No conversation to
 draw from (a `ticket` whose sessions you did not see): take the why from the ticket, the ADRs and
@@ -66,12 +66,18 @@ job, an event, a tap in the UI, a skill being run. Pick the one a user of the ch
 from.
 
 - **Given** sets the scene, **When** is the entry point, **Then** follows each step down and back.
-- A layer the journey passes without a change is a **grey stop**: a dot on the map, no page.
+- A layer the journey passes without a change is a **grey stop**: on the map, no page.
+- A step the journey **no longer** passes (a removed file, or code taken out of a file) is a
+  **gone stop**: struck through on the map, no page.
+- Each stop has a **layer**: its lane on the journey map ("Phone", "API", "Scheduler",
+  "Repository"). `scan.py` prints the guess from each path: the repo's own folder name where one
+  names a layer. Set `layer` where the guess is wrong, in the repo's own words.
 - A real alternative scenario is a **branch**: one to three pages that fork at the page where they
   differ, and return. A small edge case is a review point, not a branch.
 - Show **before and now** side by side for a bug fix or a changed feature. A new feature has no
   before.
-- Mark the **heart**: the page that holds the core of the change.
+- Mark the **heart**: the page that holds the core of the change. Its picture shows the mechanism
+  (see WRITING.md).
 
 Verify every step against the code (`grep` the caller for the callee) before you write it down. A
 step you could not confirm says so.
@@ -90,15 +96,16 @@ Read [WRITING.md](WRITING.md) first: every text in the book follows it. Then wri
 - **Review points**, on the page where they arise: every *agent default* (a decision you took
   without the user), one-way door, doc/code mismatch, race, unproven assumption, and shortcut. A
   point you checked and found sound stays, with `"sev": "ok"`.
-- The **cover** (the problem as the user saw it), **news** (new or renamed things), **groups**
-  (files no page needs), and the **retell**.
+- The **cover**: the problem as the user saw it, the change in one sentence (`answer`), and its
+  scope (`applies`, and `unchanged` for what a reviewer may fear it touches).
+- **News** (new or renamed things), **groups** (files no page needs), and the **retell**.
 
 Done when every decision from the conversation has a "Why like this?", and every agent default has
 a review point.
 
 ## 5. Scan
 
-Run `scan.py .claude/storybooks/<name>`. Per page, it lists the tests that use the page's symbols
+Run `scan.py .claude/storybooks/<name>`. It prints the lane of each stop, guessed or set. Per page, it lists the tests that use the page's symbols
 (new, changed, existing), the other code that uses them, and the changed code no page shows.
 
 - Give the tests that matter a line in `tests`: what each one proves. The others are listed by
@@ -107,8 +114,8 @@ Run `scan.py .claude/storybooks/<name>`. Per page, it lists the tests that use t
 - Read each part of the code no page shows. Put it on a page when it belongs to the journey. The
   rest stays: the book shows it as "not shown on any page", so the reviewer reads it.
 
-Done when every page has its tests or its gaps, and you have read each part of the code no page
-shows.
+Done when every page has its tests or its gaps, every stop is in the right lane, and you have read
+each part of the code no page shows.
 
 ## 6. Build
 

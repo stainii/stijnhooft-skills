@@ -34,3 +34,16 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -X warn_default_encoding -W error::EncodingWarning -m unittest discover -s tests/storybook -v
+
+  # The book in a real browser at four screen sizes. Only here: a user's book is never checked this way.
+  storybook-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium-headless-shell
+      - run: python -m unittest test_browser -v
+        working-directory: tests/storybook

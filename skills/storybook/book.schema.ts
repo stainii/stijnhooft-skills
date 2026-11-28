@@ -17,11 +17,14 @@ interface Book {
   cover: {
     title: string;               // the problem as the user saw it
     text: Text;                  // one or two sentences
+    answer?: Text;               // the change in one sentence, the conclusion first: "A min/max task now counts from the day you close it."
+    applies?: string[];          // what the change touches, in a few words each: "min/max tasks", "the due check"
+    unchanged?: string[];        // what a reviewer may fear it touches, and it does not: "calendar tasks"
     pictures?: Panel[];          // the user's example, as they saw it
   };
   heart: Id;                     // the page that holds the core of the change
   news?: { name: string; kind: "new" | "renamed" | "changed"; text: Text; page?: Id }[]; // "New in this book"
-  journey: (Page | Grey)[];      // the main journey in order: Given, When, Then ... back to what the user sees
+  journey: (Page | Grey | Gone)[]; // the main journey in order: Given, When, Then ... back to what the user sees
   branches?: Branch[];
   groups?: { name: string; match: string[]; text: Text }[]; // "Behind the scenes": files no page shows (globs, ** ok)
   retell: Text;                  // the last page: four sentences or fewer
@@ -31,6 +34,10 @@ interface Page {
   id: Id;
   g: "Given" | "When" | "Then";
   label: string;                 // on the journey map: two or three words
+  layer?: string;                // the lane on the journey map: "Phone", "API", "Scheduler", "Repository". build.py
+                                 // guesses it from the path, by the repo's own folder name where it can (scan.py prints
+                                 // the guess): set it when the guess is wrong.
+                                 // Use the same few names on every stop; the map has one lane per name.
   bn?: Text;                     // one line of before → now, on the last page
   kick?: string;                 // the line above the title: "Then · one hour later, the due check asks"
   title: string;
@@ -45,7 +52,9 @@ interface Page {
   checks?: Check[];              // review points, on the page where they arise
 }
 
-interface Grey { grey: string; at: Ref } // a layer the journey passes, unchanged: a dot on the map, no page
+interface Grey { grey: string; at: Ref; layer?: string } // a layer the journey passes, unchanged: on the map, no page
+interface Gone { gone: string; was: string; layer?: string } // a stop the journey no longer passes: a removed or moved
+                                 // file, or code removed from a file (was: its path). On the map, struck through.
 
 interface Branch {
   id: Id;
@@ -94,5 +103,5 @@ interface Check {
   steps?: { text: Text; bad?: true }[]; // a scenario; mark the step where it goes wrong
   code?: Ref;
   command?: string;              // a query or command that settles it
-  ask: Text;                     // "Your decision: ...?" Not needed when sev is ok.
+  ask?: Text;                    // "Your decision: ...?" Required, except when sev is ok.
 }
