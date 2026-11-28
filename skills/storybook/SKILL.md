@@ -78,6 +78,12 @@ from.
   before.
 - Mark the **heart**: the page that holds the core of the change. Its picture shows the mechanism
   (see WRITING.md).
+- A change can hold **more than one journey**: two entry points whose paths never meet, such as a
+  fix in the scheduler and a reordered dialog. Ask: do they share an entry point, or meet on the way?
+  Then it is one journey, perhaps with a branch. If not, each is a **line** (`lines` in the schema):
+  its own name, answer, heart and journey, on the same map. A small side change stays a group.
+- Three lines or more: the change is probably several changes. Add a review point of kind `split`
+  that asks the reviewer whether to split it.
 
 Verify every step against the code (`grep` the caller for the callee) before you write it down. A
 step you could not confirm says so.

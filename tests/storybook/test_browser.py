@@ -7,7 +7,7 @@ Without them, the tests skip.
 import unittest
 
 from helpers import GitSandbox
-from test_storybook import ORDER, ORDER_BASE, ORDER_NOW, ORDER_TEST, TEST_BASE, TEST_NOW, book
+from test_storybook import ORDER, ORDER_BASE, ORDER_NOW, ORDER_TEST, TEST_BASE, TEST_NOW, book, lines_book
 
 try:
     from playwright.sync_api import sync_playwright
@@ -255,3 +255,82 @@ class BrowserTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(sync_playwright is None, "needs Playwright: pip install playwright && python -m playwright install chromium")
+class LinesBrowserTest(unittest.TestCase):
+    """A change with two journeys that never meet: two lines, side by side on one map."""
+    @classmethod
+    def setUpClass(cls):
+        repo = cls.repo = GitSandbox()
+        repo.write(ORDER, ORDER_BASE)
+        repo.write(ORDER_TEST, TEST_BASE)
+        base = repo.commit("base")
+        repo.write(ORDER, ORDER_NOW)
+        repo.write(ORDER_TEST, TEST_NOW)
+        repo.gather("--base", base)
+        repo.write_book(lines_book())
+        r = repo.build()
+        assert r.returncode == 0, r.stdout + r.stderr
+        cls.url = (repo.root / "books/b.html").as_uri()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.repo.close()
+
+    open = BrowserTest.open
+
+    def test_every_page_renders_without_errors_at_every_size(self):
+        for w, h in SIZES:
+            page, errors = self.open(w, h)
+            for pid in page.eval_on_selector_all(".page", "ps => ps.map(p => p.dataset.id)"):
+                page.evaluate(f"location.hash = '{pid}'")
+                page.wait_for_timeout(30)
+            self.assertEqual(errors, [], f"{w}x{h}")
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), w, f"{w}x{h}")
+
+    def test_the_cover_gives_each_line_its_answer_and_its_heart(self):
+        page, _ = self.open(1280, 800)
+        self.assertEqual(page.eval_on_selector_all(".c-lines li", "ls => ls.map(l => l.textContent)"),
+                         ["The discount An order above 100 euro gets 10 euro off.", "The magic number An order can now say 42."])
+        self.assertEqual(page.eval_on_selector_all(".c-foot .heartbtn", "bs => bs.map(b => b.dataset.go)"), ["discount", "extra"])
+
+    def test_the_cover_map_draws_each_line_as_its_own_track(self):
+        page, _ = self.open(1280, 800)
+        track = page.get_attribute(".cmap svg path[stroke-width='9']", "d")
+        self.assertEqual(track.count("M"), 2)
+        self.assertEqual(page.eval_on_selector_all(".cmap svg text.nm", "ts => ts.map(t => t.textContent).slice(0, 2)"),
+                         ["THE DISCOUNT", "THE MAGIC NUMBER"])
+
+    def test_a_line_name_is_never_cut_off_by_the_edge_of_the_map(self):
+        for w in (800, 1280):
+            page, _ = self.open(w, 800)
+            cut = page.evaluate("""(() => { const svg = document.querySelector('.cmap svg'), w = svg.viewBox.baseVal.width;
+                return [...svg.querySelectorAll('text.nm')].filter(t => { const b = t.getBBox(); return b.x < 0 || b.x + b.width > w; })
+                  .map(t => t.textContent); })()""")
+            self.assertEqual(cut, [], f"{w}px")
+
+    def test_the_header_map_leaves_a_gap_between_lines_and_draws_no_wire_across_it(self):
+        page, _ = self.open(1280, 800, "discount")
+        page.wait_for_timeout(100)
+        self.assertEqual(page.eval_on_selector_all("#map .cell.line-start", "cs => cs.map(c => c.dataset.i)"), ["3"])
+        gap = page.evaluate("""(() => { const box = i => document.querySelector(`#map .cell[data-i="${i}"] .stop`).getBoundingClientRect();
+            const d = document.querySelector('#map .wires path').getAttribute('d');
+            return d.split('M').filter(Boolean).some(seg => { const x = parseFloat(seg); return x >= box(2).right - 1 && x < box(3).left; }); })()""")
+        self.assertFalse(gap)
+
+    def test_a_page_names_its_line(self):
+        page, _ = self.open(1280, 800, "extra")
+        self.assertEqual(page.text_content('.page[data-id="extra"] .kick .lname'), "The magic number")
+        # it fits its own box, and runs into nothing beside it
+        self.assertTrue(page.eval_on_selector('.page[data-id="extra"] .kick .lname', "e => e.scrollWidth <= e.clientWidth + 1"))
+
+    def test_the_end_page_tells_each_line_under_its_own_heading(self):
+        page, _ = self.open(1280, 800, "end")
+        self.assertEqual(page.eval_on_selector_all("#endmap .eline b", "bs => bs.map(b => b.textContent)"),
+                         ["The discount", "The magic number"])
+

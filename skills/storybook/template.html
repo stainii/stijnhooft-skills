@@ -219,6 +219,12 @@ h1.answer{font:700 38px/1.12 var(--sans);letter-spacing:-.02em;margin:0;max-widt
 .cmap text{font-family:var(--sans)}
 .cst{cursor:pointer}.cst:hover text.nm,.cst:focus-visible text.nm{text-decoration:underline}
 .cst:focus-visible{outline:none}.cst:focus-visible circle:first-of-type{stroke-width:10}
+.c-lines{margin:12px 0 0;padding-left:22px;font-size:15.5px;color:var(--soft);max-width:70ch}.c-lines li{margin:4px 0}.c-lines a{color:var(--ink);font-weight:700;margin-right:4px}
+.kick .lname{font-weight:700;color:var(--ink);white-space:nowrap}
+.cell.line-start{padding-left:34px}
+.eline{display:block;margin:16px 0 4px;padding-top:10px;border-top:1px solid var(--line);color:inherit;text-decoration:none}.eline:first-child{border:0;margin-top:0;padding-top:0}
+.eline b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.eline span{font-size:13.5px;color:var(--soft)}.eline:hover b{text-decoration:underline}
+.eline+.erow .enode::before{top:10px}.erow:has(+.eline) .enode::before{bottom:calc(100% - 10px)}
 .c-foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;margin-top:22px}
 .heartbtn{background:var(--c,var(--accent));color:var(--on-c);font-weight:600;font-size:15px;padding:13px 20px;border-radius:14px;text-decoration:none}
 .heartbtn:hover{filter:brightness(.93)}
@@ -367,6 +373,9 @@ const branchOfPage = {}, branchById = {};
 (D.branches || []).forEach(b => { branchById[b.id] = b; b.pages.forEach(p => branchOfPage[p.id] = b); });
 const isPage = s => !s.grey && !s.gone;
 const journeyPages = D.journey.filter(isPage);
+/* A change with more than one journey has lines: their journeys end to end, each stop knowing its line. */
+const LINES = D.lines || [], MULTI = !!D.multi, HEARTS = new Set(LINES.map(l => l.heart)), isHeart = id => HEARTS.has(id);
+const newLine = i => MULTI && i > 0 && D.journey[i].line !== D.journey[i - 1].line;
 const allPages = [...journeyPages, ...(D.branches || []).flatMap(b => b.pages)];
 const markOf = id => (X[id] || {}).mark;
 const MAIN = ['cover', ...(D.news && D.news.length ? ['new'] : []), ...journeyPages.map(p => p.id), 'behind', 'end'];
@@ -416,9 +425,9 @@ const unshown = x => x.unshown && x.unshown.length ? fold(`Not shown on any page
 function page(p) {
   const x = X[p.id], b = branchOfPage[p.id], layer = laneOf[p.id] || (b && laneOf[b.from]);
   const c = layer ? colour(layer) : '--c:var(--br)';
-  let h = `<section class="page" data-id="${p.id}" style="${c}"><p class="kick">${b ? `<span class="br">⑂ ${esc(b.label)}</span>` : ''}` +
+  let h = `<section class="page" data-id="${p.id}" style="${c}"><p class="kick">${MULTI ? `<span class="lname">${esc(LINES[p.line].name)}</span>` : ''}${b ? `<span class="br">⑂ ${esc(b.label)}</span>` : ''}` +
     (layer ? `<span class="layer lc">${esc(layer)}</span>` : '') + `<span>${esc(p.kick || p.g)}</span></p>`;
-  h += `<h1>${md(p.title)}${D.heart === p.id ? ' <span class="heart">❤ the heart</span>' : ''}</h1>`;
+  h += `<h1>${md(p.title)}${isHeart(p.id) ? ' <span class="heart">❤ the heart</span>' : ''}</h1>`;
   if (p.sub) h += `<p class="sub">${md(p.sub)}</p>`;
   h += pictures(p.pictures);
   if (p.contract) h += `<div class="contract"><div class="lbl">${md(p.contract.label)}</div>${(p.contract.before || []).map(l => `<code class="d">${esc(l)}</code>`).join('')}${p.contract.after.map(l => `<code class="a">${esc(l)}</code>`).join('')}</div>`;
@@ -433,9 +442,10 @@ function cover() {
   const c = D.cover;
   let h = `<section class="page cover" data-id="cover"><div class="c-head"><div class="c-t">` +
     (c.answer ? `<span class="eyebrow">${md(c.title)}</span><h1 class="answer">${md(c.answer)}</h1>` : `<span class="eyebrow">The problem</span><h1>${md(c.title)}</h1>`) +
+    (MULTI ? `<ol class="c-lines">${LINES.map(l => `<li><a href="#${l.heart}" data-go="${l.heart}">${esc(l.name)}</a> ${md(l.answer)}</li>`).join('')}</ol>` : '') +
     `</div><div class="stats" id="cstats"></div></div><div class="cmap" id="cmap"></div>`;
   if ((D.branches || []).length) h += `<div class="c-branches">Other paths: ${D.branches.map(b => `<a class="chip" href="#${b.pages[0].id}" data-go="${b.pages[0].id}">⑂ ${esc(b.label)}</a>`).join('')}</div>`;
-  h += `<div class="c-foot"><a class="heartbtn" href="#${D.heart}" data-go="${D.heart}" style="${laneOf[D.heart] ? colour(laneOf[D.heart]) : ''}">Ride to the heart →</a>` +
+  h += `<div class="c-foot">` + LINES.map(l => `<a class="heartbtn" href="#${l.heart}" data-go="${l.heart}" style="${laneOf[l.heart] ? colour(laneOf[l.heart]) : ''}">${MULTI ? `❤ ${esc(l.name)} →` : 'Ride to the heart →'}</a>`).join('') +
     `<div class="c-legend"><span>${badge('decide')}to decide</span><span>${badge('check')}to check</span><span><i style="border:2px dashed var(--mute)"></i>unchanged</span></div>`;
   h += '</div><div class="c-scene">';
   if (c.answer) h += `<p class="kick"><span>Before and now</span></p>`;
@@ -469,16 +479,23 @@ function drawCover() {
   }
   cm.className = 'cmap';
   /* Drawn at its real size, so the text is the size the CSS says. The stations spread to fill the width; a long journey scrolls. */
-  const n = D.journey.length, LW = 150, RH = 96, T = 10, room = cm.clientWidth - 24;
-  const step = Math.min(220, Math.max(140, (room - LW - 140) / Math.max(n - 1, 1)));
-  const W = Math.max(room, LW + 140 + Math.max(n - 1, 1) * step), H = T + LANES.length * RH + 14;
+  const n = D.journey.length, LW = 150, RH = 96, T = MULTI ? 40 : 10, room = cm.clientWidth - 24;
+  /* lines sit side by side on the same lanes, a gap between them */
+  const GAP = 70, breaks = MULTI ? LINES.length - 1 : 0, before = i => D.journey.slice(1, i + 1).filter((_, k) => newLine(k + 1)).length;
+  const step = Math.min(220, Math.max(140, (room - LW - 140 - breaks * GAP) / Math.max(n - 1, 1)));
+  /* the last line's name, written from its first station to the right, needs room too */
+  const nameEnd = MULTI ? LW + 50 + LINES[LINES.length - 1].from * step + breaks * GAP - 16 + LINES[LINES.length - 1].name.length * 13 * .72 + 16 : 0;
+  const W = Math.max(room, LW + 140 + Math.max(n - 1, 1) * step + breaks * GAP, nameEnd), H = T + LANES.length * RH + 14;
   const lv = l => `var(--l${LANES.indexOf(l) % 7})`, band = l => `color-mix(in srgb,${lv(l)} 11%,var(--bg))`;
-  const P = D.journey.map((s, i) => ({x: LW + 50 + i * step, y: T + LANES.indexOf(D.lanes[i].layer) * RH + 36, l: D.lanes[i].layer}));
+  const P = D.journey.map((s, i) => ({x: LW + 50 + i * step + before(i) * GAP, y: T + LANES.indexOf(D.lanes[i].layer) * RH + 36, l: D.lanes[i].layer}));
   let g = '';
   LANES.forEach((l, r) => g += `<rect x="0" y="${T + r * RH}" width="${W}" height="${RH - 6}" rx="16" style="fill:${band(l)}"/>` +
     `<text x="22" y="${T + r * RH + 47}" font-size="12.5" font-weight="700" letter-spacing="1" style="fill:color-mix(in srgb,${lv(l)} 55%,var(--ink))">${esc(l.toUpperCase())}</text>`);
+  if (MULTI) LINES.forEach(l => { const x = P[l.from].x - 16;
+    g += `<a class="cst" href="#${l.heart}" data-go="${l.heart}"><text class="nm" x="${x}" y="26" font-size="13" font-weight="800" letter-spacing=".04em" style="fill:var(--ink)">${esc(l.name.toUpperCase())}</text></a>`; });
   let d = `M${P[0].x} ${P[0].y}`;
   for (let i = 1; i < n; i++) { const a = P[i - 1], b = P[i], dy = b.y - a.y;
+    if (newLine(i)) { d += `M${b.x} ${b.y}`; continue; }
     if (Math.abs(dy) < 1) d += `H${b.x}`; else { const k = Math.min(Math.abs(dy), step * 0.62); d += `H${b.x - k}L${b.x} ${b.y}`; } }
   g += `<path d="${d}" fill="none" style="stroke:var(--ink)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
   const halo = (l, fill = 'var(--ink)') => `paint-order="stroke" stroke-width="6" stroke-linejoin="round" style="stroke:${band(l)};fill:${fill}"`;
@@ -491,7 +508,7 @@ function drawCover() {
       g += `<g><title>${esc(s.grey ? s.at + ' · no change' : s.was + ' · the journey no longer passes here')}</title><circle cx="${x}" cy="${y}" r="12" style="fill:var(--card);stroke:var(--mute)" stroke-width="4" stroke-dasharray="4 4"/>` +
         label(x, y + 34, s.grey || s.gone, l, 13, 600, 'var(--mute)', s.gone ? 'text-decoration="line-through"' : '') + '</g>';
       return; }
-    const n1 = countOf(pinsOn(s.id)), heart = D.heart === s.id, mark = D.lanes[i].mark;
+    const n1 = countOf(pinsOn(s.id)), heart = isHeart(s.id), mark = D.lanes[i].mark;
     const marks = ['decide', 'check'].filter(st => n1[st]);
     let h = `<a class="cst" href="#${s.id}" data-go="${s.id}" aria-label="${esc(s.label)}${marks.length ? ': ' + marks.map(st => `${n1[st]} ${WORD[st]}`).join(', ') : ''}">`;
     if (heart) {
@@ -570,7 +587,7 @@ function go(id) {
   document.startViewTransition(update);
 }
 function stop(id, g, label, extraCls = '', style = '') {
-  return `<a class="stop ${cur === id ? 'on' : ''} ${extraCls}" href="#${id}" data-go="${id}"${cur === id ? ' aria-current="page"' : ''}${style ? ` style="${style}"` : ''}>${D.heart === id ? '❤ ' : ''}${esc(label)}${dots(pinsOn(id))}</a>`;
+  return `<a class="stop ${cur === id ? 'on' : ''} ${extraCls}" href="#${id}" data-go="${id}"${cur === id ? ' aria-current="page"' : ''}${style ? ` style="${style}"` : ''}>${isHeart(id) ? '❤ ' : ''}${esc(label)}${dots(pinsOn(id))}</a>`;
 }
 /* The journey as a metro map: one coloured lane per layer, one column per stop, one line through every station. */
 function lanes() {
@@ -586,8 +603,8 @@ function lanes() {
     let cell;
     if (s.grey) cell = `<span class="stop m-same" title="${esc(s.at)} · no change">${esc(s.grey)}</span>`;
     else if (s.gone) cell = `<span class="stop m-removed" title="${esc(s.was)} · the journey no longer passes here">${esc(s.gone)}</span>`;
-    else cell = stop(s.id, s.g, s.label, `m-${l.mark} ${D.heart === s.id ? 'heart-stop' : ''} ${ob && ob.from === s.id ? 'keep' : ''}`, colour(l.layer));
-    h += `<div class="cell" data-i="${i}" style="${at}">${cell}</div>`;
+    else cell = stop(s.id, s.g, s.label, `m-${l.mark} ${isHeart(s.id) ? 'heart-stop' : ''} ${ob && ob.from === s.id ? 'keep' : ''}`, colour(l.layer));
+    h += `<div class="cell${newLine(i) ? ' line-start' : ''}" data-i="${i}" style="${at}">${cell}</div>`;
     const chips = (D.branches || []).filter(b => b.from === s.id).map(b =>
       `<a class="chip ${ob === b ? 'on' : ''}" href="#${b.pages[0].id}" data-go="${b.pages[0].id}">⑂ ${esc(b.label)}${dots(b.pages.flatMap(p => pinsOn(p.id)))}</a>`).join('');
     if (chips) h += `<div class="cell branches" data-from="${i}" style="grid-row:${LANES.length + 1};grid-column:${i + 2}">${chips}</div>`;
@@ -603,6 +620,7 @@ function wires() {
     return {l: e.left - o.left, r: e.right - o.left, y: (e.top + e.bottom) / 2 - o.top}; };
   let d = '';
   for (let i = 1; i < D.journey.length; i++) {
+    if (newLine(i)) continue;
     const a = box(i - 1), b = box(i), mx = (a.r + b.l) / 2, dy = b.y - a.y;
     if (Math.abs(dy) < 1) { d += `M${a.r} ${a.y}H${b.l}`; continue; }
     const s = Math.sign(dy), r = Math.min(10, Math.abs(dy) / 2, (b.l - a.r) / 2);
@@ -660,9 +678,11 @@ function journeyRows(pins) {
   const row = (cls, g, t, bn, to, ps, style = '') => `<${to ? `a href="#${to}" data-go="${to}"` : 'div'} class="erow ${cls}"${style ? ` style="${style}"` : ''}><span class="eg">${esc(g)}</span><span class="enode"></span><span class="ebody"><span class="et">${esc(t)}</span>${bn ? `<span class="ebn">${md(bn)}</span>` : ''}${ps}</span></${to ? 'a' : 'div'}>`;
   let h = '';
   D.journey.forEach((s, i) => {
+    if (MULTI && (i === 0 || newLine(i))) { const l = LINES[s.line];
+      h += `<a class="eline" href="#${l.heart}" data-go="${l.heart}"><b>${esc(l.name)}</b><span>${md(l.answer)}</span></a>`; }
     if (s.grey) { h += row('egrey', '', s.grey, '', null, ''); return; }
     if (s.gone) { h += row('egrey egone', '', s.gone, '', null, ''); return; }
-    h += row(D.heart === s.id ? 'eheart' : markOf(s.id) === 'added' ? 'eadded' : '', s.g, (D.heart === s.id ? '❤ ' : '') + s.label, s.bn, s.id, pins(pinsOn(s.id)), colour(D.lanes[i].layer));
+    h += row(isHeart(s.id) ? 'eheart' : markOf(s.id) === 'added' ? 'eadded' : '', s.g, (isHeart(s.id) ? '❤ ' : '') + s.label, s.bn, s.id, pins(pinsOn(s.id)), colour(D.lanes[i].layer));
     (D.branches || []).filter(b => b.from === s.id).forEach(b =>
       h += row('ebranch', '', '⑂ ' + b.label, b.bn, b.pages[0].id, pins(b.pages.flatMap(p => pinsOn(p.id)))));
   });

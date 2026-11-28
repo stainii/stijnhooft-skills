@@ -20,6 +20,8 @@ One web page per session or branch, which you read page by page:
   down and back up. A layer without changes is a small dot on the map, not a page.
 - **Branches**: other scenarios, such as "what if you cancel instead?". They split off the page
   where they differ.
+- **Lines**: a change with journeys that never meet gets one line per journey, side by side on
+  the same map, each with its own answer and heart. Three lines or more ask whether to split it.
 - **Behind the scenes**: the files the journey does not show, in groups that say what they do. They are part of the change, so you check them too.
 - **The end**: the whole journey on one page, with all review points.
 
