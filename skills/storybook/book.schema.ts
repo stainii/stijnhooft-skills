@@ -13,6 +13,7 @@ type Text = string; type Ref = string; type Id = string;
 interface Book {
   title: string;                 // "#75 · The task that came back"
   meta?: string;                 // "ADR-0022 · d7964ca"
+  lang?: "en" | "nl";            // the language of the session, and of every text in the book; the page's own words follow it. Default "en"
   why: "conversation" | "records"; // records: no transcript, the why comes from ADRs, commits, the ticket
   cover: {
     title: string;               // the problem as the user saw it
