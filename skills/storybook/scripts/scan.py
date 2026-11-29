@@ -14,10 +14,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gather  # noqa: E402
-from book import code_refs, layer, load, pages  # noqa: E402
+from book import code_refs, layer, load, matches, pages  # noqa: E402
 from source import Source, Span  # noqa: E402
 
 PROSE = re.compile(r"\.(md|adoc|rst|txt)$")
+# Files nobody on the team wrote: a symbol they happen to contain (a glyph name in a font) is no use of it.
+VENDORED = re.compile(r"(^|/)(vendor|third_party|node_modules|public|static|assets|dist|build|target)/"
+                      r"|\.(svg|min\.js|map|woff2?|ttf|eot)$")
 MAX_TESTS = 8
 
 # The start of one test: (pattern, the group holding its name, how its body ends, whether the name is a sentence)
@@ -49,7 +52,7 @@ def grep(root, symbols, tests, env=None):
     hits = {}
     for line in git_lines(root, *args, env=env):
         path, num, text = line.split(":", 2)
-        if bool(gather.TEST.search(path)) == tests and not PROSE.search(path) \
+        if bool(gather.TEST.search(path)) == tests and not PROSE.search(path) and not VENDORED.search(path) \
                 and word.search(code_only(path, text, strings=not tests)):
             hits.setdefault(path, []).append(int(num))
     return hits
@@ -85,6 +88,10 @@ def humanize(name):
     return text[:1].upper() + text[1:]
 
 
+# Methods that prepare or clean up around tests, which a "void name(" pattern also finds.
+SETUP = re.compile(r"setUp|tearDown|setup|teardown|init|before|after|(before|after)(Each|All|Class|Method)?|setUpClass|tearDownClass")
+
+
 def test_blocks(lines):
     """(start, end, name) of each test in a file's lines, numbered from 1."""
     blocks = []
@@ -93,6 +100,8 @@ def test_blocks(lines):
             m = rx.match(line)
             if not m:
                 continue
+            if not sentence and SETUP.fullmatch(m.group(group)):
+                break
             end = _brace_end(lines, i) if ending == "braces" else _indent_end(lines, i)
             if end is not None:
                 name = m.group(group)
@@ -132,9 +141,10 @@ def tests_for(page, root, source):
     """The tests that mention one of the page's symbols, and the fixtures they read that the change adds or changes:
     new ones first, then changed, then existing."""
     found = []
-    for path, nums in grep(root, page.get("symbols", []), tests=True, env=source.env).items():
+    symbols = page.get("symbols", [])
+    for path, nums in grep(root, symbols, tests=True, env=source.env).items():
         text = source.text(path)
-        if text is None:
+        if text is None or only_foreign_calls(text, nums, symbols, anchors(page)):
             continue
         added = added_lines(source, path)
         for start, end, name in test_blocks(text):
@@ -147,6 +157,36 @@ def tests_for(page, root, source):
     return found
 
 
+def stem(path):
+    """The name of a file without its folder, its extensions, and a test suffix: FeedbackServiceTest.java and
+    feedbackService.test.ts are both about FeedbackService."""
+    name = path.rsplit("/", 1)[-1].split(".", 1)[0]
+    return re.sub(r"(?<=[a-z0-9])(Tests?|IT|Spec)$|^test_|_test$", "", name)
+
+
+def anchors(page):
+    """Words that tie a file to a page: its type names and the names of its code files."""
+    out = {s for s in page.get("symbols", []) if s[:1].isupper()}
+    out |= {stem(Span.parse(r).path) for r in page.get("code", []) if Span.parse(r)}
+    return {a for a in out if len(a) > 2 and a.lower() not in GENERIC_STEMS}
+
+
+GENERIC_STEMS = {"index", "main", "app", "api", "types", "utils", "util", "helpers", "common", "init", "mod", "lib"}
+
+
+def only_foreign_calls(text, nums, symbols, anchor_words):
+    """Whether every hit is a call of a lowercase symbol on some other object, as captor.capture() for a page whose
+    symbol is capture, in a file that names nothing else of the page. Such a file uses another thing that has the
+    same name."""
+    lower = [s for s in symbols if s[:1].islower()]
+    body = "\n".join(text)
+    if not lower or any(re.search(rf"(?<![\w$]){re.escape(a)}(?![\w$])", body) for a in anchor_words):
+        return False
+    foreign = re.compile(r"(?<![\w$])[a-z_$][\w$]*\s*\.\s*(?:" + "|".join(map(re.escape, lower)) + r")(?![\w$])")
+    bare = re.compile(r"(?<![\w$.])(?:" + "|".join(map(re.escape, symbols)) + r")(?![\w$])")
+    return all(foreign.search(text[n - 1]) and not bare.search(text[n - 1]) for n in nums if n <= len(text))
+
+
 DATA = re.compile(r"\.(json|ya?ml|csv|tsv|xml|txt|toml|sql|ndjson|jsonl|html|feature)$")
 
 
@@ -157,7 +197,9 @@ def fixtures_of(test_path, text, source):
     out = []
     for path, f in sorted(source.changed.items()):
         folder = path.rsplit("/", 2)[-2] if path.count("/") else ""
-        if f["status"] in "AMRC" and DATA.search(path) and folder and re.search(rf"(?<![\w-]){re.escape(folder)}(?![\w-])", body):
+        # The folder as a path in a string ("firing-fixtures", "/firing-fixtures/"), not a word in a package name
+        if f["status"] in "AMRC" and DATA.search(path) and folder \
+                and re.search(rf"[\"'`/\\]{re.escape(folder)}[\"'`/\\]", body):
             lines = source.text(path) or [""]
             out.append({"at": f"{path}:1-{len(lines)}", "name": f"Fixture {path.rsplit('/', 1)[-1]}",
                         "status": "new" if f["status"] == "A" else "changed", "via": test_path})
@@ -180,17 +222,19 @@ def family(path):
 
 
 def closeness(path, page):
-    """How close a file is to a page's code: the same file, then the same language, then the most folders shared."""
-    best = (False, False, 0)
+    """How close a file is to a page's code: the same file, then a test named after it (FooTest for Foo), then the
+    same language, then the most folders shared. A test folder counts as the main folder beside it."""
+    best = (False, False, False, 0)
+    folders = lambda p: re.sub(r"(^|/)(test|tests|__tests__|spec)/", r"\1main/", p).split("/")[:-1]
     for ref in page.get("code", []):
         span = Span.parse(ref)
         if span:
             shared = 0
-            for a, b in zip(path.split("/")[:-1], span.path.split("/")[:-1]):
+            for a, b in zip(folders(path), folders(span.path)):
                 if a != b:
                     break
                 shared += 1
-            best = max(best, (path == span.path, family(path) == family(span.path), shared))
+            best = max(best, (path == span.path, stem(path) == stem(span.path), family(path) == family(span.path), shared))
     return best
 
 
@@ -263,11 +307,12 @@ TRIVIAL = re.compile(r"^\s*(import\b.*|from\s+\S+\s+import\b.*|package\s.*|using
 
 
 def unshown(book, facts, source):
-    """Changed lines in read-tier files that no page shows: {path: [[from, to], ...]}."""
+    """Changed lines in read-tier files that no page shows and no group explains: {path: [[from, to], ...]}."""
     spans = shown_spans(book)
+    grouped = [g.get("match", []) for g in book.get("groups", [])]
     out = {}
     for f in facts["files"]:
-        if f["tier"] != "read" or f["status"] == "D":
+        if f["tier"] != "read" or f["status"] == "D" or any(matches(m, f["path"]) for m in grouped):
             continue
         path = f["path"]
         covered = [s for s in spans if s.path == path]
@@ -319,6 +364,9 @@ def main(argv=None):
         found = per_page(pages(book), root, source, on_journey)
         for page in pages(book):
             print(f"== {page['id']}: {page.get('title', '')}")
+            for ref in page.get("code", []):
+                if not Span.parse(ref):
+                    print(f"  code {ref!r} has no line numbers: it shows nothing. Write path:from-to")
             if not page.get("symbols"):
                 print("  (no symbols: add the names in this page's code to find its tests and other users)")
                 continue

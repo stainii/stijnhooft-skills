@@ -74,6 +74,8 @@ interface Branch {
   label: string;                 // "Cancel instead"
   bn?: Text;
   pages: Page[];                 // one to three; "next" after the last returns to the journey
+  gone?: Gone[];                 // stops this path no longer passes: a removed file that belonged to this scenario, not
+                                 // to the main journey. Its first page and the end page show them struck through.
 }
 
 interface Panel {
