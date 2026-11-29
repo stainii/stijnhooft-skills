@@ -29,12 +29,13 @@ Each page is mostly a picture: before and now side by side, a timeline, the user
 text is short, in Simplified Technical English, with the words your project already uses. Under
 each page you can open:
 
-- **Show me the code**: the real changed lines, taken from git.
+- **Show me the code**: the real changed lines, taken from git. Each piece says what it does, so
+  you see which lines carry out the page. Changed comments come last.
 - **How is it tested**: the tests that cover this code (new, changed, existing), and what has no
-  test.
+  test. Tests that only follow a rename are one line.
 - **Why like this?**: the reason for each decision, who took it, and the alternatives.
-- **Who else uses this**: other code that uses the same names. That is where a change can break
-  something far away.
+- **Who else uses this**: other code that uses the same names, per folder. That is where a change
+  can break something far away.
 - **Not shown on any page**: changed code the story does not explain. Read it yourself.
 
 **The journey map** at the top has one lane per layer (such as the app, the API, the database), in

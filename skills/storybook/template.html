@@ -109,16 +109,9 @@ h1{font:600 28px/1.25 var(--sans);letter-spacing:-.01em;margin:0 0 8px}
 .proven{font-size:12.5px;color:var(--soft);margin-top:12px}
 .proven i{font-style:normal;color:var(--good)}
 .assumed{font-size:12px;color:var(--warn)}
-/* the folds: one coloured tile each, the detail opens below */
-.tiles{display:flex;flex-wrap:wrap;gap:6px 28px;margin:26px 0 4px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.tile{font:inherit;text-align:left;border:0;background:none;padding:0;cursor:pointer;display:flex;align-items:baseline;gap:7px;color:var(--soft)}
-.tile b{font-size:20px;line-height:1;font-weight:600;color:var(--ink)}
-.tile span{font-size:13px}
-.tile:hover span{text-decoration:underline}
-.tile.t-why b{color:var(--accent)}.tile.t-tests b{color:var(--good)}.tile.t-gap b{color:var(--warn)}
-.tile.t-code .add-n{color:var(--good)}.tile.t-code .del-n{color:var(--bad)}
-.tile.t-pts{gap:7px}.tile.t-pts .n-decide{color:var(--bad)}.tile.t-pts .n-check{color:var(--warn)}.tile.t-pts .n-holds{color:var(--good)}
 details{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.page>details:first-of-type{margin-top:26px}
+.f-code summary .add-n{color:var(--good)}.f-code summary .del-n{color:var(--bad)}
 summary{cursor:pointer;color:var(--soft);font-size:13.5px;font-weight:600}
 details p,details li{font-size:13.5px;color:var(--soft);max-width:72ch}
 details ul{padding-left:18px;margin:6px 0}
@@ -129,6 +122,9 @@ details ul{padding-left:18px;margin:6px 0}
 .ln{display:inline-block;width:3.2em;color:var(--mute);user-select:none}
 .add{background:var(--good-bg)}.del{background:var(--bad-bg)}.ctx{color:var(--soft)}
 .gap{display:block;color:var(--mute);text-align:center}
+/* what a piece of code does, above it: the page says the intent, this ties it to the lines */
+.does{font-size:13.5px;color:var(--ink);padding:6px 10px;border-bottom:1px solid var(--line)}
+.code-h .cmt{float:right;font-family:var(--sans);color:var(--mute)}
 /* review points: a card with a badge; ! decide, ? check, ✓ holds */
 .check{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:12px}
 .check>*{grid-column:2}
@@ -235,8 +231,9 @@ h1.answer{font:700 38px/1.12 var(--sans);letter-spacing:-.02em;margin:0;max-widt
 .c-legend i{width:14px;height:14px;border-radius:50%;box-sizing:border-box}
 .c-legend .sb{width:18px;height:18px;margin:0}
 .c-scene{margin-top:44px;padding-top:22px;border-top:1px solid var(--line)}
-.users{margin:14px 0 0;font-size:12.5px;color:var(--mute)}
-.users .lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);display:block}
+details.users summary .tc,.tests summary .tc,.f-code summary .tc{font-size:12px;color:var(--mute);margin-left:6px;font-weight:400}
+.ul{list-style:none;padding:0;margin:6px 0 0}.ul li{font-size:13px;color:var(--soft);padding:3px 0}
+.ul details{border:0;padding:0;margin:2px 0 0}.ul details summary{font-size:12px;font-weight:500}
 details.unflagged summary{color:var(--ink)}
 .proof{font-size:12px;color:var(--good);font-weight:600}.claim{font-size:12px;color:var(--warn);font-weight:700}
 .heart{white-space:nowrap;display:inline-block;font-size:12px;font-weight:500;color:var(--soft);border:1px solid var(--c,var(--accent));border-radius:999px;padding:2px 9px;vertical-align:5px}
@@ -248,6 +245,7 @@ details.unflagged summary{color:var(--ink)}
 .tl .new .b{background:var(--good-bg);color:var(--good)}
 .tl .existing .b{background:var(--tint);color:var(--mute)}
 .tl .changed .b{background:var(--accent-bg);color:var(--accent)}
+.tl .renamed .b{background:var(--tint);color:var(--mute)}
 .tl .notest .b{background:var(--warn-bg);color:var(--warn)}
 .tl details.tcode{border:0;padding:0;margin:2px 0 0}.tl details.tcode summary{font-size:12px}
 pre.inline{margin:6px 0 0;font:12.5px/1.45 var(--mono);white-space:pre-wrap}
@@ -301,11 +299,11 @@ const WORDS_OF = {
     status: {new: 'new', changed: 'changed', existing: 'existing'}, noTest: 'no test',
     seePoint: 'See the review point', howTested: 'How is it tested', gap: 'gap', gaps: 'gaps',
     whyFold: 'Why like this?', proofClaim: 'claim, not proven', from: w => `From ${w}.`,
-    reasonWhy: n => n === 1 ? 'reason why' : 'reasons why', test: n => n === 1 ? 'test' : 'tests', untested: 'untested',
-    lines: 'lines', partOfCode: n => n === 1 ? 'part of code' : 'parts of code',
-    moreOn: (link, files) => ` More tests and code that use these names are on ${link}: ${files}.`,
-    whoElse: 'Who else uses this', alsoUses: (names, list) => `Code outside this journey also uses ${names}: ${list}.`,
-    shares: names => `This page shares ${names} with another page.`, nobodyUses: names => `No code outside this journey uses ${names}.`,
+    untested: 'untested',
+    whoElse: 'Who else uses this', outside: n => `${n} file${n === 1 ? '' : 's'} outside this journey`, nobody: 'nobody outside this journey',
+    names: names => `The names: ${names}.`, onPage: link => `On ${link}:`, files: n => `${n} files`,
+    renamed: 'renamed', followRename: (n, pairs) => `${n} test${n === 1 ? '' : 's'} only follow${n === 1 ? 's' : ''} the rename ${pairs}`,
+    newTests: n => n === 1 ? 'new test' : 'new tests', comments: 'comments only',
     unshownFold: n => `Not shown on any page · ${n} part${n > 1 ? 's' : ''}`,
     unshownText: 'This changed code is on no page. Nobody explains it. Read it yourself.',
     heart: '❤ the heart', noLonger: 'This path no longer passes:', showCode: 'Show me the code', code: 'code',
@@ -336,11 +334,11 @@ const WORDS_OF = {
     status: {new: 'nieuw', changed: 'gewijzigd', existing: 'bestaand'}, noTest: 'geen test',
     seePoint: 'Zie het reviewpunt', howTested: 'Hoe is het getest', gap: 'gat', gaps: 'gaten',
     whyFold: 'Waarom zo?', proofClaim: 'bewering, niet bewezen', from: w => `Bron: ${w}.`,
-    reasonWhy: n => n === 1 ? 'reden' : 'redenen', test: n => n === 1 ? 'test' : 'tests', untested: 'niet getest',
-    lines: 'regels', partOfCode: n => n === 1 ? 'stuk code' : 'stukken code',
-    moreOn: (link, files) => ` Meer tests en code die deze namen gebruiken staan op ${link}: ${files}.`,
-    whoElse: 'Wie gebruikt dit nog meer', alsoUses: (names, list) => `Code buiten deze route gebruikt ook ${names}: ${list}.`,
-    shares: names => `Deze pagina deelt ${names} met een andere pagina.`, nobodyUses: names => `Geen code buiten deze route gebruikt ${names}.`,
+    untested: 'niet getest',
+    whoElse: 'Wie gebruikt dit nog meer', outside: n => `${n} ${n === 1 ? 'bestand' : 'bestanden'} buiten deze route`, nobody: 'niemand buiten deze route',
+    names: names => `De namen: ${names}.`, onPage: link => `Op ${link}:`, files: n => `${n} bestanden`,
+    renamed: 'hernoemd', followRename: (n, pairs) => `${n} test${n === 1 ? ' volgt' : 's volgen'} alleen de nieuwe naam ${pairs}`,
+    newTests: n => n === 1 ? 'nieuwe test' : 'nieuwe tests', comments: 'alleen commentaar',
     unshownFold: n => `Op geen enkele pagina · ${n} ${n > 1 ? 'stukken' : 'stuk'}`,
     unshownText: 'Deze gewijzigde code staat op geen pagina. Niemand legt haar uit. Lees haar zelf.',
     heart: '❤ het hart', noLonger: 'Dit pad komt hier niet meer langs:', showCode: 'Laat de code zien', code: 'code',
@@ -435,7 +433,8 @@ function code(v) {
     ? v.diff.map(([m, t, n]) => `<span class="ln">${n}</span><span class="${m === '+' ? 'add' : m === '-' ? 'del' : 'ctx'}">${esc(m + t)}</span>`).join('\n')
     : v.lines.map((t, i) => `<span class="ln">${v.start + i}</span>${esc(t)}`).join('\n');
   const [path, range] = [v.ref.replace(/:[\d-]+$/, ''), v.ref.match(/:([\d-]+)$/)[1]];
-  return `<div class="code"><div class="code-h" title="${esc(v.ref)}">${esc(short(path))}:${range}</div><pre>${body}</pre></div>`;
+  return `<div class="code"><div class="code-h" title="${esc(v.ref)}">${esc(short(path))}:${range}${v.comments ? `<span class="cmt">${TXT.comments}</span>` : ''}</div>` +
+    (v.does ? `<div class="does">${md(v.does)}</div>` : '') + `<pre>${body}</pre></div>`;
 }
 const fold = (title, inner, cls = '') => inner ? `<details class="${cls}"><summary>${title}</summary>${inner}</details>` : '';
 const lineCount = (vs, m) => vs.reduce((n, v) => n + (v && v.diff ? v.diff.filter(l => l[0] === m).length : 0), 0);
@@ -465,11 +464,18 @@ const markOf = id => (X[id] || {}).mark;
 const MAIN = ['cover', ...(D.news && D.news.length ? ['new'] : []), ...journeyPages.map(p => p.id), 'behind', 'end'];
 
 function tests(p, x) {
-  const items = (x.tests || []).map(t => `<li class="${t.status}"><span class="b">${esc(TXT.status[t.status] || t.status)}</span><div><b>${esc(t.name)}</b> <span class="mute">${esc(t.file)}</span>${t.proves ? '<br>' + md(t.proves) : ''}${fold(TXT.code, code(t.code), 'tcode')}</div></li>`);
+  const plain = (x.tests || []).filter(t => !t.renames), moved = (x.tests || []).filter(t => t.renames);
+  const items = plain.map(t => `<li class="${t.status}"><span class="b">${esc(TXT.status[t.status] || t.status)}</span><div><b>${esc(t.name)}</b> <span class="mute">${esc(t.file)}</span>${t.proves ? '<br>' + md(t.proves) : ''}${fold(TXT.code, code(t.code), 'tcode')}</div></li>`);
+  if (moved.length) {
+    const pairs = [...new Set(moved.flatMap(t => t.renames.map(([a, b]) => `<code>${esc(a)}</code> → <code>${esc(b)}</code>`)))].join(', ');
+    items.push(`<li class="renamed"><span class="b">${TXT.renamed}</span><div><b>${TXT.followRename(moved.length, pairs)}</b>` +
+      fold(moved.map(t => esc(t.name)).join(', '), moved.map(t => code(t.code)).join(''), 'tcode') + '</div></li>');
+  }
   (p.untested || []).forEach(u => items.push(`<li class="notest"><span class="b">${TXT.noTest}</span><div><b>${md(u.what)}</b><br>${md(u.text)}${u.pin ? ` <a href="#" data-go-pin="${esc(u.pin)}">${TXT.seePoint}</a>` : ''}</div></li>`));
   if (!items.length) return '';
   const n = c => items.filter(i => i.startsWith(`<li class="${c}"`)).length, parts = [];
   ['new', 'changed', 'existing'].forEach(k => { if (n(k)) parts.push(n(k) + ' ' + TXT.status[k]); });
+  if (moved.length) parts.push(moved.length + ' ' + TXT.renamed);
   if (n('notest')) parts.push('⚠ ' + n('notest') + ' ' + (n('notest') > 1 ? TXT.gaps : TXT.gap));
   return `<details class="tests"><summary>${TXT.howTested}<span class="tc">· ${parts.join(' · ')}</span></summary><ul class="tl">${items.join('')}</ul></details>`;
 }
@@ -480,28 +486,27 @@ function why(ws) {
     ` <span class="mute">${TXT.from(md(w.from))}</span></p>` +
     (w.alternatives && w.alternatives.length ? `<ul>${w.alternatives.map(a => `<li>${md(a)}</li>`).join('')}</ul>` : '')).join(''), 'f-why');
 }
-/* The folds as tiles: a number and a word each. A tile opens its fold. */
-function tiles(p, x) {
-  const t = [], nWhy = (p.why || []).length, nTests = (x.tests || []).length, nGaps = (p.untested || []).length;
-  const pts = [...(p.checks || []), ...x.findings], add = lineCount(x.code, '+'), del = lineCount(x.code, '-');
-  if (pts.length) t.push(`<button class="tile t-pts" data-scroll="check"></button>`);
-  if (nWhy) t.push(`<button class="tile t-why" data-open="f-why"><b>${nWhy}</b><span>${TXT.reasonWhy(nWhy)}</span></button>`);
-  if (nTests) t.push(`<button class="tile t-tests" data-open="tests"><b>${nTests}</b><span>${TXT.test(nTests)}</span></button>`);
-  if (nGaps) t.push(`<button class="tile t-gap" data-open="tests"><b>${nGaps}</b><span>${TXT.untested}</span></button>`);
-  if (x.code.length) t.push(`<button class="tile t-code" data-open="f-code"><b>${add || del ? `<span class="add-n">+${add}</span> <span class="del-n">−${del}</span>` : x.code.length}</b><span>${add || del ? TXT.lines : TXT.partOfCode(x.code.length)}</span></button>`);
-  return t.length ? `<div class="tiles">${t.join('')}</div>` : '';
-}
 const labelOf = id => { const s = allPages.find(q => q.id === id); return s ? s.label : id; };
+/* Who else uses this page's names: a fold, its list grouped by folder, so a long list stays one line per folder. */
+const dir = f => f.includes('/') ? f.slice(0, f.lastIndexOf('/') + 1) : './';
+function byFolder(files, label) {
+  const groups = {};
+  files.forEach(f => (groups[dir(f)] = groups[dir(f)] || []).push(f));
+  return Object.entries(groups).map(([d, fs]) => {
+    const names = fs.map(f => `<code title="${esc(f)}">${esc(label(f))}</code>`).join(', ');
+    const parts = d.split('/').filter(Boolean), tail = parts.length > 2 ? '…/' + parts.slice(-2).join('/') + '/' : d;
+    return `<li><code title="${esc(d)}">${esc(tail)}</code> ` + (fs.length > 4 ? fold(TXT.files(fs.length), names) : names) + '</li>';
+  }).join('');
+}
 function users(p, x) {
   if (!x.users) return '';
-  const list = Object.entries(x.users), away = {};
+  const list = Object.entries(x.users), at = Object.fromEntries(list), away = {};
   Object.entries(x.elsewhere || {}).forEach(([f, pid]) => (away[pid] = away[pid] || []).push(f));
   const names = (p.symbols || []).map(s => `<code>${esc(s)}</code>`).join(', ');
-  const there = Object.entries(away).map(([pid, fs]) => TXT.moreOn(`<a href="#${esc(pid)}">${esc(labelOf(pid))}</a>`,
-    fs.map(f => `<code title="${esc(f)}">${esc(short(f))}</code>`).join(', '))).join('');
-  return `<div class="users"><span class="lbl">${TXT.whoElse}</span>` + (list.length
-    ? TXT.alsoUses(names, list.map(([f, l]) => `<code title="${esc(f)}:${l}">${esc(short(f))}:${l}</code>`).join(', '))
-    : there ? TXT.shares(names) : TXT.nobodyUses(names)) + there + '</div>';
+  let inner = `<p>${TXT.names(names)}</p>`;
+  if (list.length) inner += `<ul class="ul">${byFolder(list.map(([f]) => f), f => `${short(f)}:${at[f]}`)}</ul>`;
+  Object.entries(away).forEach(([pid, fs]) => inner += `<p>${TXT.onPage(`<a href="#${esc(pid)}">${esc(labelOf(pid))}</a>`)}</p><ul class="ul">${byFolder(fs, short)}</ul>`);
+  return `<details class="users"><summary>${TXT.whoElse}<span class="tc">· ${list.length ? TXT.outside(list.length) : TXT.nobody}</span></summary>${inner}</details>`;
 }
 const unshown = x => x.unshown && x.unshown.length ? fold(TXT.unshownFold(x.unshown.length),
   `<p class="mute">${TXT.unshownText}</p>` + x.unshown.map(code).join(''), 'unflagged') : '';
@@ -517,10 +522,9 @@ function page(p) {
     h += `<p class="gonebar">${TXT.noLonger} ${b.gone.map(g => `<s title="${esc(g.was)}">${esc(g.gone)}</s>`).join(', ')}</p>`;
   h += pictures(p.pictures);
   if (p.contract) h += `<div class="contract"><div class="lbl">${md(p.contract.label)}</div>${(p.contract.before || []).map(l => `<code class="d">${esc(l)}</code>`).join('')}${p.contract.after.map(l => `<code class="a">${esc(l)}</code>`).join('')}</div>`;
-  h += tiles(p, x);
-  h += users(p, x);
-  h += fold(TXT.showCode, x.code.map(code).join(''), 'f-code');
-  h += tests(p, x) + why(p.why) + unshown(x);
+  const add = lineCount(x.code, '+'), del = lineCount(x.code, '-');
+  h += fold(TXT.showCode + (add || del ? `<span class="tc">· <span class="add-n">+${add}</span> <span class="del-n">−${del}</span></span>` : ''), x.code.map(code).join(''), 'f-code');
+  h += tests(p, x) + why(p.why) + users(p, x) + unshown(x);
   h += (p.checks || []).map(c => check(c, x.checkCode[c.id])).join('') + x.findings.map(f => check(f, f.view)).join('');
   return h + '</section>';
 }
@@ -550,10 +554,10 @@ function wrap(t, max) {
 }
 function drawCover() {
   const n0 = countOf([...document.querySelectorAll('.check')].map(c => c.dataset.pin));
-  const nTests = allPages.reduce((n, p) => n + (X[p.id].tests || []).length, 0), gaps = allPages.reduce((n, p) => n + (p.untested || []).length, 0);
+  const nTests = allPages.reduce((n, p) => n + (X[p.id].tests || []).filter(t => t.status === 'new').length, 0), gaps = allPages.reduce((n, p) => n + (p.untested || []).length, 0);
   document.getElementById('cstats').innerHTML = `<div class="stat s-decide"><b>${n0.decide}</b><span>${TXT.decide}</span></div>` +
     (n0.check ? `<div class="stat s-check"><b>${n0.check}</b><span>${TXT.check}</span></div>` : '') +
-    `<div class="stat s-tests"><b>${nTests}</b><span>${TXT.test(nTests)}</span></div>` +
+    `<div class="stat s-tests"><b>${nTests}</b><span>${TXT.newTests(nTests)}</span></div>` +
     (gaps ? `<div class="stat s-gaps"><b>${gaps}</b><span>${TXT.untested}</span></div>` : '');
 
   const cm = document.getElementById('cmap');
@@ -754,9 +758,6 @@ function draw() {
     c.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === v));
     c.querySelector('.acts .mute').textContent = v === 'ok' ? TXT.youHolds : v === 'fix' ? TXT.youFix : '';
     c.dataset.st = statusOf(c.dataset.pin); });
-  document.querySelectorAll('.tile.t-pts').forEach(t => { const n = countOf(pinsOn(t.closest('.page').dataset.id));
-    t.innerHTML = (n.decide ? `<b class="n-decide">${n.decide}</b><span>${TXT.decide}</span>` : '') + (n.check ? `<b class="n-check">${n.check}</b><span>${TXT.check}</span>` : '') +
-      (!n.decide && !n.check ? `<b class="n-holds">✓</b><span>${n.holds} ${plural(n.holds, TXT.holds, TXT.holdsMany)}</span>` : ''); });
   document.getElementById('pos').textContent = ob ? TXT.posBranch(ob.pages.findIndex(p => p.id === cur) + 1, ob.pages.length) : TXT.pos(MAIN.indexOf(cur) + 1, MAIN.length);
   document.getElementById('prev').disabled = prev() === cur; document.getElementById('next').disabled = next() === cur;
   document.title = (cur === 'cover' ? '' : byId(cur).querySelector('h1').textContent.replace(' ' + TXT.heart, '') + ' · ') + D.title;
@@ -790,9 +791,6 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-go]'); if (t) { e.preventDefault(); go(t.dataset.go); return; }
   const a = e.target.closest('[data-go-pin]'); if (a) { e.preventDefault();
     const c = document.querySelector(`[data-pin="${CSS.escape(a.dataset.goPin)}"]`); go(c.closest('.page').dataset.id); setTimeout(() => c.scrollIntoView({block: 'center'}), 50); return; }
-  const tile = e.target.closest('.tile'); if (tile) {
-    const pg = tile.closest('.page'), el = tile.dataset.open ? pg.querySelector(`details.${tile.dataset.open}`) : pg.querySelector('.check');
-    if (el) { if (el.tagName === 'DETAILS') el.open = true; el.scrollIntoView({behavior: 'smooth', block: 'start'}); } }
 });
 document.getElementById('next').onclick = () => go(next());
 document.getElementById('prev').onclick = () => go(prev());

@@ -42,9 +42,12 @@ writes it, also when it is English: do not translate `firing date` when the code
 - A **fact** is something the code or a test shows. Write a fact as a statement, and link its proof.
 - A **claim** has no proof. Write it as a statement, and add the label *claim, not proven*.
 - A guess gets the label *assumed*.
-- A **review point** is a question. It keeps its condition: "**If** a closed task has no
-  closed-on date, the code uses the firing date." A review point that asks the reviewer to check
-  something never states that thing as a fact.
+- A **review point** about a case you did not prove keeps its condition: "**If** a closed task
+  has no closed-on date, the code uses the firing date." A review point that asks the reviewer to
+  check something never states that thing as a fact.
+- A review point about something the code or a record shows is a fact: state it, and show the
+  proof. "ADR-0022 says the importer backfills `cancelledOn`. V9 does it." Not "If the ADR says
+  …".
 - End each review point on the reviewer's decision: "Your decision: keep X, or do Y?"
 
 ## Short: the picture carries the page
@@ -95,5 +98,7 @@ Every text on every page passes all of these:
 - Each domain word is the repo's term, and the same term on every page.
 - Each statement about behaviour links its proof, or has the label *claim, not proven* or
   *assumed*.
-- Each review point keeps its condition and ends on the reviewer's decision.
+- Each review point keeps its condition when it is not proven, states it as a fact when it is,
+  and ends on the reviewer's decision.
+- Each piece of code says what it does, in one sentence.
 - The cover's answer is one sentence. The retelling has four sentences or fewer.

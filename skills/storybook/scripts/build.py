@@ -5,6 +5,7 @@ usage: build.py <book-dir>
 Prints "ok <path>" (with notes on WRITING.md guidelines the book breaks), or one problem per line and exits 1.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -28,6 +29,61 @@ def view(source, span, context=0):
     text = source.text(span.path) or []
     a, b = max(a, 1), min(b, len(text))
     return {"ref": f"{span.path}:{span.start}-{span.end}", "start": a, "lines": text[a - 1:b]}
+
+
+def comments_only(v):
+    """Whether every changed line in a view is a comment (or blank): such code says what the code does, it does not
+    do it."""
+    if "diff" not in v:
+        return False
+    path = v["ref"].rsplit(":", 1)[0]
+    changed = [t for m, t, _ in v["diff"] if m != " "]
+    return any(t.strip() for t in changed) and all(not scan.code_only(path, t).strip() for t in changed)
+
+
+def page_code(page, source):
+    """The views of a page's code, each with what it does. The code that does the work comes first, and changed
+    comments come last: the reviewer meets the behaviour before its description."""
+    notes = page.get("does") or []
+    views = []
+    for i, ref in enumerate(page.get("code", [])):
+        v = view(source, Span.parse(ref))
+        if i < len(notes) and notes[i]:
+            v["does"] = notes[i]
+        if comments_only(v):
+            v["comments"] = True
+        views.append(v)
+    return [v for v in views if not v.get("comments")] + [v for v in views if v.get("comments")]
+
+
+TOKEN = re.compile(r"\w+|[^\w\s]")
+NAME = re.compile(r"[A-Za-z_$][\w$]*")
+
+
+def renames(diff):
+    """[[old, new], ...] when every changed line only swaps one name for another, as a test that follows a rename;
+    None when a line changes anything else."""
+    pairs, removed = [], []
+    for m, t, _ in diff + [[" ", "", 0]]:
+        if m == "-":
+            removed.append(t)
+            continue
+        if m == "+":
+            if not removed:
+                return None
+            old, new = TOKEN.findall(removed.pop(0)), TOKEN.findall(t)
+            if len(old) != len(new):
+                return None
+            for a, b in zip(old, new):
+                if a != b:
+                    if not (NAME.fullmatch(a) and NAME.fullmatch(b)):
+                        return None
+                    if [a, b] not in pairs:
+                        pairs.append([a, b])
+            continue
+        if removed:
+            return None
+    return pairs or None
 
 
 def overlaps(span, other):
@@ -64,8 +120,12 @@ def tests(page, found, source):
                     "code": view(source, span)})
     for f in found[:max(0, scan.MAX_TESTS - len(out))]:
         span = Span.parse(f["at"])
-        out.append({"name": f["name"], "file": span.path.rsplit("/", 1)[-1], "status": f["status"],
-                    "code": view(source, span)})
+        entry = {"name": f["name"], "file": span.path.rsplit("/", 1)[-1], "status": f["status"],
+                 "code": view(source, span)}
+        swapped = renames(entry["code"]["diff"]) if f["status"] == "changed" and "diff" in entry["code"] else None
+        if swapped:
+            entry["renames"] = swapped
+        out.append(entry)
     return out
 
 
@@ -94,7 +154,7 @@ def render_data(book, book_dir, facts, root, source):
     extra = {"behind": {"unshown": [], "findings": found.get("behind", [])}}
     for p in all_pages:
         extra[p["id"]] = {
-            "code": [view(source, Span.parse(r)) for r in p.get("code", [])],
+            "code": page_code(p, source),
             "tests": tests(p, scanned[p["id"]]["tests"], source),
             "users": scanned[p["id"]]["users"],
             "elsewhere": scanned[p["id"]]["elsewhere"],

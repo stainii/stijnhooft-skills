@@ -223,12 +223,12 @@ class BrowserTest(unittest.TestCase):
 
     def test_one_status_code_on_every_page(self):
         page, _ = self.open(1280, 800, "discount")
-        tile = lambda: " ".join(page.inner_text(".page.on .tile.t-pts").split())
-        self.assertEqual(tile(), "1 to decide")
+        tile = lambda: page.eval_on_selector("#map .stop.on .sb", "b => b.getAttribute('aria-label')")
+        self.assertEqual(tile(), "to decide")
         self.assertIn("to decide", page.inner_text("#legend"))
         page.click(".page.on .check button[data-v=ok]")
         self.assertEqual(page.eval_on_selector(".page.on .check", "c => c.dataset.st"), "holds")
-        self.assertEqual(tile(), "✓ 1 holds")
+        self.assertEqual(tile(), "holds")
         page.click(".page.on .check button[data-v=ok]")
 
     def test_a_label_in_a_timeline_stays_inside_the_picture(self):
