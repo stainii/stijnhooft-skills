@@ -491,6 +491,37 @@ class StorybookTest(unittest.TestCase):
         self.assertIn("diff", extra["code"][0])
         self.assertEqual(extra["checkCode"]["edge"]["lines"], ["class Report { int x = new Order().discount(1); }"])
 
+    def test_each_piece_of_code_says_what_it_does_and_changed_comments_come_last(self):
+        self.repo.write(ORDER, ORDER_NOW.replace("        return 42;\n    }\n", "        return 42;\n    }\n    // 42 is the answer\n"))
+        data = book()
+        data["journey"][2]["code"] = [{"at": f"{ORDER}:17", "does": "Says why 42."},
+                                      {"at": f"{ORDER}:10-12", "does": "Takes 10 euro off a big order."}]
+        self.assertBuilds(self.build(data))
+        code = page_data(self.repo)["extra"]["discount"]["code"]
+
+        self.assertEqual([(v["ref"], v.get("does"), v.get("comments")) for v in code],
+                         [(f"{ORDER}:10-12", "Takes 10 euro off a big order.", None), (f"{ORDER}:17-17", "Says why 42.", True)])
+
+    def test_a_page_with_code_that_does_not_say_what_it_does_gets_a_note(self):
+        data = book()
+        data["journey"][2]["code"] = [f"{ORDER}:10-12", f"{ORDER}:14-16"]
+
+        r = self.build(data)
+
+        self.assertBuilds(r)
+        self.assertIn("note: page discount: say what each piece of code does", r.stdout)
+        self.assertNotIn("page order: say what", r.stdout)
+
+    def test_a_changed_test_that_only_swaps_a_name_is_a_rename(self):
+        sys.path.insert(0, str(SCRIPTS))
+        from build import renames
+
+        self.assertEqual(renames([["-", '  "lastClosure": null,', 5], ["+", '  "lastClosedOn": null,', 5], [" ", "}", 6]]),
+                         [["lastClosure", "lastClosedOn"]])
+        self.assertIsNone(renames([["-", '  "from": "2026-04-07",', 5], ["+", '  "from": "2026-04-10",', 5]]))
+        self.assertIsNone(renames([["+", "    assertEquals(0, x);", 5]]))
+        self.assertIsNone(renames([["-", "a(b);", 5], ["-", "c(d);", 5], ["+", "a(e);", 5]]))
+
     def test_scan_prints_the_tests_and_users_per_page(self):
         self.repo.gather("--base", self.base)
         self.repo.write_book(book())

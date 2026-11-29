@@ -57,13 +57,17 @@ interface Page {
   sub?: Text;                    // at most two short sentences
   pictures?: Panel[];            // side by side; before and now for a bug fix or a changed feature
   contract?: { label: Text; before?: string[]; after: string[] }; // what this layer hands to the next
-  code: Ref[];                   // "Show me the code": every changed line this page is about
+  code: (Ref | Code)[];          // "Show me the code": every changed line this page is about. Changed comments show last.
   symbols?: string[];            // names in this page's code (methods, types, fields): finds tests and other users
   why?: Why[];
   tests?: { at: Ref; proves: Text }[]; // the tests that matter, with what each proves (others are listed by name)
   untested?: { what: string; text: Text; pin?: Id }[]; // what no test covers
   checks?: Check[];              // review points, on the page where they arise
 }
+
+// A piece of code with what it does, in one sentence: the line that ties the page's words to these lines.
+// "Counts the round from the closure date, not the firing date." Not what the code is: what it does for the page.
+interface Code { at: Ref; does: Text }
 
 interface Grey { grey: string; at: Ref; layer?: string } // a layer the journey passes, unchanged: on the map, no page
 interface Gone { gone: string; was: string; layer?: string } // a stop the journey no longer passes: a removed or moved

@@ -61,7 +61,20 @@ def normalize(book):
         journey += stops
         branches += line.get("branches", [])
     book.update(journey=journey, branches=branches, lines=meta, heart=meta[0]["heart"] if meta else None)
+    for page in pages(book):
+        _split_code(page)
     return book
+
+
+def _split_code(page):
+    """A page's code may be a Ref, or {at, does}: what those lines do. The scripts read code as Refs, and the page
+    shows each note in "does", in the same order."""
+    code = page.get("code") or []
+    refs = [c.get("at") if isinstance(c, dict) else c for c in code]
+    notes = [c.get("does") if isinstance(c, dict) else None for c in code]
+    page["code"] = refs
+    if any(notes):
+        page["does"] = notes
 
 
 def is_page(stop):
@@ -199,6 +212,10 @@ def problems(book, facts, source):
         for u in p.get("untested", []):
             if u.get("pin") and u["pin"] not in check_ids:
                 out.append(f"{where} untested {u.get('what')!r}: pin {u['pin']!r} is not a review point")
+        said = p.get("does") or []
+        if len(p.get("code", [])) > 1 and sum(1 for n in said if n) < len(p["code"]):
+            notes.append(f"{where}: say what each piece of code does ({{\"at\", \"does\"}}), so the reviewer can tie "
+                         "the code to the page")
         if len(sentences(p.get("sub"))) > 2:
             notes.append(f"{where}: the line under the title has more than two sentences")
         for text in [p.get("title"), p.get("sub")] + [w.get("text") for w in p.get("why", [])]:

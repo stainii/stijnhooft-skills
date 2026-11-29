@@ -103,6 +103,10 @@ English and leave `lang` out. Then write `book.json`:
 - **Pages**, in journey order: the title, at most two sentences, the **pictures** (the smallest
   view that makes the point: a timeline for dates, a flow for a path, the user's screen, a table),
   the **contract** this layer hands to the next, the `code` this page is about, and its `symbols`.
+- **What each piece of code does**: give each `code` entry as `{at, does}`. `does` is one sentence
+  that ties those lines to the page: "Counts the round from the closure date." The reviewer reads
+  the code after the page, and must see which lines carry out what the page says. Put the lines
+  that do the work first; the page shows changed comments last.
 - **Why like this?**: every decision, also the small ones: the reason, who decided, the rejected
   alternatives, and its proof, or `"claim": true`.
 - **Review points**, on the page where they arise: every *agent default* (a decision you took
@@ -112,8 +116,8 @@ English and leave `lang` out. Then write `book.json`:
   user's example as a before and a now picture.
 - **News** (new or renamed things), **groups** (files no page shows, and what they do), and the **retell**.
 
-Done when every decision from the conversation has a "Why like this?", and every agent default has
-a review point.
+Done when every decision from the conversation has a "Why like this?", every agent default has
+a review point, and every piece of code says what it does.
 
 ## 5. Scan
 
