@@ -6,9 +6,16 @@ Read this before you write any text on a page: titles, the line under a title, l
 The reader is a reviewer. They read fast, and they trust text that sounds sure. So every word
 must be **plain**, **exact**, and **honest about what is proven**.
 
+## The language of the session
+
+Write the book in the language the session was held in: Dutch (`"lang": "nl"`) or English (the
+default). In another language, write in English. In Dutch, the rules below hold as they are: the
+same short sentences and the same labels, in Dutch (see the table at the end).
+
 ## Plain: Simplified Technical English
 
-Write in **Simplified Technical English** (ASD-STE100). The rules that matter most here:
+Write in **Simplified Technical English** (ASD-STE100). In Dutch, write plain Dutch by the same
+rules. The rules that matter most here:
 
 - One statement per sentence. A sentence has 20 words or fewer.
 - Active voice: the code, the reviewer, or the user does the action.
@@ -27,7 +34,8 @@ Use the repo's **ubiquitous language**. Find it in this order, and use the first
 4. The names in the code: types, methods, columns.
 
 Use these terms on every page, also in pictures and on the journey map. Write a test's name exactly
-as the test writes it, also when it uses a casual word.
+as the test writes it, also when it uses a casual word. In a Dutch book, a term stays as the repo
+writes it, also when it is English: do not translate `firing date` when the code calls it that.
 
 ## Honest: say only what is proven
 
@@ -66,6 +74,15 @@ These two pages are where a reader decides to start, and what they remember.
   answer says what they share, or is left out.
 - The **retelling** on the last page is at most four sentences, or two per line in a book with
   lines. A reviewer reads it out to a colleague in 30 seconds.
+
+## The labels in Dutch
+
+| English | Dutch |
+|---|---|
+| *claim, not proven* | *bewering, niet bewezen* |
+| *assumed* | *aangenomen* |
+| If ... | Als ... |
+| Your decision: keep X, or do Y? | Jouw beslissing: X houden, of Y doen? |
 
 ## Done when
 

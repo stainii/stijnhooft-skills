@@ -265,6 +265,13 @@ class StorybookTest(unittest.TestCase):
     def test_a_retell_longer_than_four_sentences_stops_the_build(self):
         self.assertProblem(self.build(book(retell="One. Two. Three. Four. Five.")), "retell: more than four sentences")
 
+    def test_a_language_the_page_has_no_words_for_stops_the_build(self):
+        self.assertProblem(self.build(book(lang="fr")), "lang: 'fr': use one of en, nl")
+
+    def test_a_dutch_book_builds_and_tells_the_page_its_language(self):
+        self.assertBuilds(self.build(book(lang="nl")))
+        self.assertEqual(page_data(self.repo)["lang"], "nl")
+
     def test_a_branch_must_fork_from_a_page(self):
         branch = {"id": "b", "from": "nowhere", "label": "Small order", "pages": [
             {"id": "small", "g": "When", "label": "Small", "title": "A small order", "code": [f"{ORDER}:11-11"]}]}

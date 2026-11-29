@@ -334,3 +334,47 @@ class LinesBrowserTest(unittest.TestCase):
         self.assertEqual(page.eval_on_selector_all("#endmap .eline b", "bs => bs.map(b => b.textContent)"),
                          ["The discount", "The magic number"])
 
+
+
+@unittest.skipIf(sync_playwright is None, "needs Playwright: pip install playwright && python -m playwright install chromium")
+class DutchBrowserTest(unittest.TestCase):
+    """A book written in Dutch: the page's own words are Dutch too."""
+    ENGLISH = ["Next", "Back", "to decide", "to check", "Why like this", "How is it tested", "Show me the code",
+               "Behind the scenes", "The end", "Other paths", "the heart", "claim, not proven", "Who else uses this", "Cover", "Holds", "Needs work"]
+
+    @classmethod
+    def setUpClass(cls):
+        repo = cls.repo = GitSandbox()
+        repo.write(ORDER, ORDER_BASE)
+        repo.write(ORDER_TEST, TEST_BASE)
+        base = repo.commit("base")
+        repo.write(ORDER, ORDER_NOW)
+        repo.write(ORDER_TEST, TEST_NOW)
+        repo.gather("--base", base)
+        repo.write_book({**full_book(), "lang": "nl"})
+        r = repo.build()
+        assert r.returncode == 0, r.stdout + r.stderr
+        cls.url = (repo.root / "books/b.html").as_uri()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.repo.close()
+
+    def test_every_page_has_its_own_words_in_dutch(self):
+        page = self.browser.new_page(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
+        self.addCleanup(page.close)
+        page.goto(f"{self.url}#cover")
+        self.assertEqual(page.evaluate("document.documentElement.lang"), "nl")
+        self.assertEqual(page.inner_text("#next"), "Verder →")
+        for page_id in ["cover", "order", "discount", "small-1", "behind", "end"]:
+            with self.subTest(page=page_id):
+                page.goto(f"{self.url}#{page_id}")
+                page.wait_for_timeout(50)
+                page.evaluate("document.querySelectorAll('.page.on details').forEach(d => d.open = true)")
+                text = page.inner_text("body")
+                for word in self.ENGLISH:
+                    self.assertNotIn(word, text)

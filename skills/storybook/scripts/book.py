@@ -5,6 +5,7 @@ import re
 from source import Span
 
 REQUIRED = ["title", "why", "cover", "retell"]
+LANGS = {"en", "nl"}  # the languages template.html has its own words in
 RESERVED = {"cover", "new", "behind", "end"}  # the pages every book has; a page, branch or review point with one of these ids is lost
 SENTENCE = re.compile(r"[^.!?]+[.!?]+(?=\s|$)")
 LONG_SENTENCE = 25
@@ -145,6 +146,9 @@ def problems(book, facts, source):
         missing += [k for k in ("heart", "journey") if k not in book]
     if missing:
         return [f"book.json: missing {', '.join(missing)} (see book.schema.ts)"], notes
+
+    if book.get("lang", "en") not in LANGS:
+        out.append(f"lang: {book['lang']!r}: use one of {', '.join(sorted(LANGS))}")
 
     all_pages = pages(book)
     ids = [p.get("id") for p in all_pages] + [b.get("id") for b in book.get("branches", [])]

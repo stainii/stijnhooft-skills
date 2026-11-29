@@ -95,7 +95,10 @@ Done when every read-tier file is on a page, in a group, or named as code no pag
 
 ## 4. Write book.json
 
-Read [WRITING.md](WRITING.md) first: every text in the book follows it. Then write `book.json`:
+Read [WRITING.md](WRITING.md) first: every text in the book follows it. Write the book in the
+language of the session, and set `lang` to it: `"nl"` for Dutch, `"en"` (the default) for English.
+The page's own words (buttons, headings, labels) follow `lang`. For another language, write in
+English and leave `lang` out. Then write `book.json`:
 
 - **Pages**, in journey order: the title, at most two sentences, the **pictures** (the smallest
   view that makes the point: a timeline for dates, a flow for a path, the user's screen, a table),

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -279,7 +279,7 @@ html.back::view-transition-new(page){animation-name:pg-in-back}
 try { const t = localStorage.getItem('storybook:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
 </head>
 <body>
-<div class="topbar"><nav class="top" aria-label="Book"><a id="t" href="#cover" data-go="cover"></a><span id="meta"></span><span class="bk" id="bk"></span><button id="theme" type="button" aria-label="Switch to dark mode" title="Switch to dark mode"></button></nav></div>
+<div class="topbar"><nav class="top" aria-label="Book"><a id="t" href="#cover" data-go="cover"></a><span id="meta"></span><span class="bk" id="bk"></span><button id="theme" type="button" ></button></nav></div>
 <header>
   <div class="map"><div class="lanes" id="map"></div></div>
   <div class="legend" id="legend"></div>
@@ -291,12 +291,92 @@ try { const t = localStorage.getItem('storybook:theme'); if (t) document.documen
 const D = JSON.parse(document.getElementById('book-data').textContent);
 const X = D.extra;
 
+/* ---------- the book's own words, in the book's language ---------- */
+const WORDS_OF = {
+  en: {
+    locale: 'en-GB', g: {Given: 'Given', When: 'When', Then: 'Then'}, book: 'Book', pagesNav: 'Pages', back: '← Back', next: 'Next →',
+    decide: 'to decide', check: 'to check', holds: 'holds', holdsMany: 'hold',
+    sev: {high: 'high', med: 'med', low: 'low', ok: 'checked, holds'},
+    btnHolds: '✓ Holds', btnFix: '✗ Needs work', youHolds: 'You: holds', youFix: 'You: needs work',
+    status: {new: 'new', changed: 'changed', existing: 'existing'}, noTest: 'no test',
+    seePoint: 'See the review point', howTested: 'How is it tested', gap: 'gap', gaps: 'gaps',
+    whyFold: 'Why like this?', proofClaim: 'claim, not proven', from: w => `From ${w}.`,
+    reasonWhy: n => n === 1 ? 'reason why' : 'reasons why', test: n => n === 1 ? 'test' : 'tests', untested: 'untested',
+    lines: 'lines', partOfCode: n => n === 1 ? 'part of code' : 'parts of code',
+    moreOn: (link, files) => ` More tests and code that use these names are on ${link}: ${files}.`,
+    whoElse: 'Who else uses this', alsoUses: (names, list) => `Code outside this journey also uses ${names}: ${list}.`,
+    shares: names => `This page shares ${names} with another page.`, nobodyUses: names => `No code outside this journey uses ${names}.`,
+    unshownFold: n => `Not shown on any page · ${n} part${n > 1 ? 's' : ''}`,
+    unshownText: 'This changed code is on no page. Nobody explains it. Read it yourself.',
+    heart: '❤ the heart', noLonger: 'This path no longer passes:', showCode: 'Show me the code', code: 'code',
+    problem: 'The problem', otherPaths: 'Other paths', otherPathsCover: 'Other paths:', toHeart: 'Ride to the heart →', unchanged: 'unchanged',
+    beforeNow: 'Before and now',
+    whyRecords: 'There is no session transcript. The <i>why</i> comes from the records: ADRs, commits, the ticket. ',
+    whySession: 'The <i>why</i> comes from the session. ',
+    claimNote: label => `A statement without proof has the label ${label}.`,
+    tools: list => `Other checks that ran: ${list}.`, noScope: 'no scope given', findings: n => `${n} finding${n === 1 ? '' : 's'}`,
+    noTools: 'No other tool checked this change.',
+    rules: list => ` This repo has written rules in ${list}. Nobody checked the change against them.`,
+    noChange: 'no change', notPassed: 'the journey no longer passes here', isNew: 'NEW', mapLabel: 'The journey map',
+    beforeStart: 'Before we start', newInBook: 'New in this book',
+    newSub: n => `This change adds or renames ${n} thing${n > 1 ? 's' : ''}. The page that uses each one explains it.`,
+    kind: {new: 'new', renamed: 'renamed', changed: 'changed'},
+    behind: 'Behind the scenes', behindTitle: 'The files the journey does not show',
+    behindSub: (all, shown) => `This change has ${all} files. The journey shows ${shown}. The others are part of the change too, so check them. Each group says what its files do.`,
+    theEnd: 'The end', endTitle: 'The whole story on one page', cover: 'Cover',
+    mark: {added: 'new', changed: 'changed', same: 'unchanged', removed: 'removed'},
+    posBranch: (i, n) => `branch · page ${i} of ${n}`, pos: (i, n) => `page ${i} of ${n}`,
+    toLight: 'Switch to light mode', toDark: 'Switch to dark mode',
+  },
+  nl: {
+    locale: 'nl-NL', g: {Given: 'Gegeven', When: 'Als', Then: 'Dan'}, book: 'Boek', pagesNav: 'Pagina’s', back: '← Terug', next: 'Verder →',
+    decide: 'te beslissen', check: 'na te kijken', holds: 'klopt', holdsMany: 'kloppen',
+    sev: {high: 'hoog', med: 'middel', low: 'laag', ok: 'nagekeken, klopt'},
+    btnHolds: '✓ Klopt', btnFix: '✗ Moet anders', youHolds: 'Jij: klopt', youFix: 'Jij: moet anders',
+    status: {new: 'nieuw', changed: 'gewijzigd', existing: 'bestaand'}, noTest: 'geen test',
+    seePoint: 'Zie het reviewpunt', howTested: 'Hoe is het getest', gap: 'gat', gaps: 'gaten',
+    whyFold: 'Waarom zo?', proofClaim: 'bewering, niet bewezen', from: w => `Bron: ${w}.`,
+    reasonWhy: n => n === 1 ? 'reden' : 'redenen', test: n => n === 1 ? 'test' : 'tests', untested: 'niet getest',
+    lines: 'regels', partOfCode: n => n === 1 ? 'stuk code' : 'stukken code',
+    moreOn: (link, files) => ` Meer tests en code die deze namen gebruiken staan op ${link}: ${files}.`,
+    whoElse: 'Wie gebruikt dit nog meer', alsoUses: (names, list) => `Code buiten deze route gebruikt ook ${names}: ${list}.`,
+    shares: names => `Deze pagina deelt ${names} met een andere pagina.`, nobodyUses: names => `Geen code buiten deze route gebruikt ${names}.`,
+    unshownFold: n => `Op geen enkele pagina · ${n} ${n > 1 ? 'stukken' : 'stuk'}`,
+    unshownText: 'Deze gewijzigde code staat op geen pagina. Niemand legt haar uit. Lees haar zelf.',
+    heart: '❤ het hart', noLonger: 'Dit pad komt hier niet meer langs:', showCode: 'Laat de code zien', code: 'code',
+    problem: 'Het probleem', otherPaths: 'Andere paden', otherPathsCover: 'Andere paden:', toHeart: 'Naar het hart →', unchanged: 'ongewijzigd',
+    beforeNow: 'Vroeger en nu',
+    whyRecords: 'Er is geen transcript van een sessie. Het <i>waarom</i> komt uit de verslagen: ADR’s, commits, het ticket. ',
+    whySession: 'Het <i>waarom</i> komt uit de sessie. ',
+    claimNote: label => `Een uitspraak zonder bewijs krijgt het label ${label}.`,
+    tools: list => `Andere controles die liepen: ${list}.`, noScope: 'geen bereik opgegeven', findings: n => `${n} ${n === 1 ? 'bevinding' : 'bevindingen'}`,
+    noTools: 'Geen ander hulpmiddel heeft deze wijziging nagekeken.',
+    rules: list => ` Deze repo heeft geschreven regels in ${list}. Niemand heeft de wijziging daartegen nagekeken.`,
+    noChange: 'geen wijziging', notPassed: 'de route komt hier niet meer langs', isNew: 'NIEUW', mapLabel: 'De routekaart',
+    beforeStart: 'Voor we beginnen', newInBook: 'Nieuw in dit boek',
+    newSub: n => `Deze wijziging voegt ${n} ${n > 1 ? 'dingen' : 'ding'} toe of geeft ze een nieuwe naam. De pagina die elk ervan gebruikt, legt het uit.`,
+    kind: {new: 'nieuw', renamed: 'hernoemd', changed: 'gewijzigd'},
+    behind: 'Achter de schermen', behindTitle: 'De bestanden buiten de route',
+    behindSub: (all, shown) => `Deze wijziging heeft ${all} bestanden. Daarvan liggen er ${shown} op de route. De andere horen ook bij de wijziging, dus kijk ze na. Elke groep zegt wat haar bestanden doen.`,
+    theEnd: 'Het einde', endTitle: 'Het hele verhaal op één pagina', cover: 'Omslag',
+    mark: {added: 'nieuw', changed: 'gewijzigd', same: 'ongewijzigd', removed: 'verwijderd'},
+    posBranch: (i, n) => `zijpad · pagina ${i} van ${n}`, pos: (i, n) => `pagina ${i} van ${n}`,
+    toLight: 'Naar lichte modus', toDark: 'Naar donkere modus',
+  },
+};
+const LANG = WORDS_OF[D.lang] ? D.lang : 'en', TXT = WORDS_OF[LANG];
+document.documentElement.lang = LANG;
+document.querySelector('nav.top').ariaLabel = TXT.book;
+document.querySelector('nav.pager').ariaLabel = TXT.pagesNav;
+document.getElementById('prev').textContent = TXT.back;
+document.getElementById('next').textContent = TXT.next;
+
 /* ---------- text ---------- */
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
   .replace(/(^|[^*])\*([^*]+)\*/g, '$1<i>$2</i>');
 const short = p => p.split('/').pop();
-const GLYPH = {decide: '!', check: '?', holds: '✓'}, WORD = {decide: 'to decide', check: 'to check', holds: 'holds'};
+const GLYPH = {decide: '!', check: '?', holds: '✓'}, WORD = {decide: TXT.decide, check: TXT.check, holds: TXT.holds};
 const badge = st => `<span class="sb st-${st}" role="img" aria-label="${WORD[st]}">${GLYPH[st]}</span>`;
 const plural = (n, one, many) => n === 1 ? one : many;
 
@@ -323,7 +403,7 @@ function timeline(s) {
   for (let t = a; t <= b; t += DAY) { const dt = new Date(t); if (dt.getUTCDate() === 1) {
     const x = x0 + (t - a) / (b - a) * (x1 - x0);
     if (taken.some(tx => Math.abs(tx - (x + 16)) < 34)) { out += `<line x1="${x}" y1="52" x2="${x}" y2="68" stroke="var(--mute)" stroke-width="1.5"/>`; continue; }
-    out += `<line x1="${x}" y1="52" x2="${x}" y2="68" stroke="var(--mute)" stroke-width="1.5"/><text x="${x + 3}" y="82" font-size="12" font-weight="700" letter-spacing=".05em" fill="var(--mute)">${dt.toLocaleDateString('en-GB', {month: 'short', timeZone: 'UTC'}).toUpperCase()}</text>`; } }
+    out += `<line x1="${x}" y1="52" x2="${x}" y2="68" stroke="var(--mute)" stroke-width="1.5"/><text x="${x + 3}" y="82" font-size="12" font-weight="700" letter-spacing=".05em" fill="var(--mute)">${dt.toLocaleDateString(TXT.locale, {month: 'short', timeZone: 'UTC'}).toUpperCase()}</text>`; } }
   (s.spans || []).forEach(p => { out += `<rect x="${X(p.from)}" y="52" width="${Math.max(X(p.to) - X(p.from), 4)}" height="16" rx="8" fill="${col(p.tone)}" opacity=".35"/><text ${fit((X(p.from) + X(p.to)) / 2, p.text, 14)} y="100" font-size="14" font-weight="600" fill="${ink(p.tone)}">${esc(p.text)}</text>`; });
   (s.arrows || []).forEach(p => { const xa = X(p.from), xb = X(p.to), m = (xa + xb) / 2;
     out += `<path d="M${xa} 50 Q${m} 18 ${xb} 50" fill="none" stroke="${col(p.tone)}" stroke-width="2.5" stroke-dasharray="5 5"/><path d="M${xb - 6} 43 L${xb} 50 L${xb + 3} 42" fill="none" stroke="${col(p.tone)}" stroke-width="2.5" stroke-linecap="round"/><text ${fit(m, p.text, 15)} y="26" font-size="15" font-weight="700" fill="${ink(p.tone)}">${esc(p.text)}</text>`; });
@@ -362,14 +442,14 @@ const lineCount = (vs, m) => vs.reduce((n, v) => n + (v && v.diff ? v.diff.filte
 
 /* ---------- review points ---------- */
 function check(c, view) {
-  let h = `<div class="check sev-${c.sev}" data-pin="${esc(c.id)}"><span class="tag">${esc(c.kind)} · ${c.sev === 'ok' ? 'checked, holds' : esc(c.sev)}</span><h3>${md(c.title)}</h3>`;
+  let h = `<div class="check sev-${c.sev}" data-pin="${esc(c.id)}"><span class="tag">${esc(c.kind)} · ${esc(TXT.sev[c.sev] || c.sev)}</span><h3>${md(c.title)}</h3>`;
   if (c.text) h += `<p>${md(c.text)}</p>`;
   if (c.says || c.does) h += `<div class="says">${[c.says, c.does].filter(Boolean).map(s => `<div><b>${esc(s.label)}</b>${md(s.text)}</div>`).join('')}</div>`;
   if (c.steps) h += `<ol class="steps">${c.steps.map(s => `<li class="${s.bad ? 'badstep' : ''}">${md(s.text)}</li>`).join('')}</ol>`;
   if (c.command) h += `<pre class="inline">${esc(c.command)}</pre>`;
   if (view) h += code(view);
   if (c.ask) h += `<p class="ask">${md(c.ask)}</p>`;
-  return h + `<div class="acts"><button data-v="ok">✓ Holds</button><button data-v="fix">✗ Needs work</button><span class="mute"></span></div></div>`;
+  return h + `<div class="acts"><button data-v="ok">${TXT.btnHolds}</button><button data-v="fix">${TXT.btnFix}</button><span class="mute"></span></div></div>`;
 }
 
 /* ---------- pages ---------- */
@@ -385,19 +465,19 @@ const markOf = id => (X[id] || {}).mark;
 const MAIN = ['cover', ...(D.news && D.news.length ? ['new'] : []), ...journeyPages.map(p => p.id), 'behind', 'end'];
 
 function tests(p, x) {
-  const items = (x.tests || []).map(t => `<li class="${t.status}"><span class="b">${t.status}</span><div><b>${esc(t.name)}</b> <span class="mute">${esc(t.file)}</span>${t.proves ? '<br>' + md(t.proves) : ''}${fold('code', code(t.code), 'tcode')}</div></li>`);
-  (p.untested || []).forEach(u => items.push(`<li class="notest"><span class="b">no test</span><div><b>${md(u.what)}</b><br>${md(u.text)}${u.pin ? ` <a href="#" data-go-pin="${esc(u.pin)}">See the review point</a>` : ''}</div></li>`));
+  const items = (x.tests || []).map(t => `<li class="${t.status}"><span class="b">${esc(TXT.status[t.status] || t.status)}</span><div><b>${esc(t.name)}</b> <span class="mute">${esc(t.file)}</span>${t.proves ? '<br>' + md(t.proves) : ''}${fold(TXT.code, code(t.code), 'tcode')}</div></li>`);
+  (p.untested || []).forEach(u => items.push(`<li class="notest"><span class="b">${TXT.noTest}</span><div><b>${md(u.what)}</b><br>${md(u.text)}${u.pin ? ` <a href="#" data-go-pin="${esc(u.pin)}">${TXT.seePoint}</a>` : ''}</div></li>`));
   if (!items.length) return '';
   const n = c => items.filter(i => i.startsWith(`<li class="${c}"`)).length, parts = [];
-  ['new', 'changed', 'existing'].forEach(k => { if (n(k)) parts.push(n(k) + ' ' + k); });
-  if (n('notest')) parts.push('⚠ ' + n('notest') + (n('notest') > 1 ? ' gaps' : ' gap'));
-  return `<details class="tests"><summary>How is it tested<span class="tc">· ${parts.join(' · ')}</span></summary><ul class="tl">${items.join('')}</ul></details>`;
+  ['new', 'changed', 'existing'].forEach(k => { if (n(k)) parts.push(n(k) + ' ' + TXT.status[k]); });
+  if (n('notest')) parts.push('⚠ ' + n('notest') + ' ' + (n('notest') > 1 ? TXT.gaps : TXT.gap));
+  return `<details class="tests"><summary>${TXT.howTested}<span class="tc">· ${parts.join(' · ')}</span></summary><ul class="tl">${items.join('')}</ul></details>`;
 }
 function why(ws) {
   if (!ws || !ws.length) return '';
-  return fold('Why like this?', ws.map(w => `<p><b>${md(w.title)}</b> ${md(w.text)}` +
-    (w.proof ? ` <span class="proof">✓ ${md(w.proof)}</span>` : w.claim ? ' <span class="claim">⚠ claim, not proven</span>' : '') +
-    ` <span class="mute">From ${md(w.from)}.</span></p>` +
+  return fold(TXT.whyFold, ws.map(w => `<p><b>${md(w.title)}</b> ${md(w.text)}` +
+    (w.proof ? ` <span class="proof">✓ ${md(w.proof)}</span>` : w.claim ? ` <span class="claim">⚠ ${TXT.proofClaim}</span>` : '') +
+    ` <span class="mute">${TXT.from(md(w.from))}</span></p>` +
     (w.alternatives && w.alternatives.length ? `<ul>${w.alternatives.map(a => `<li>${md(a)}</li>`).join('')}</ul>` : '')).join(''), 'f-why');
 }
 /* The folds as tiles: a number and a word each. A tile opens its fold. */
@@ -405,10 +485,10 @@ function tiles(p, x) {
   const t = [], nWhy = (p.why || []).length, nTests = (x.tests || []).length, nGaps = (p.untested || []).length;
   const pts = [...(p.checks || []), ...x.findings], add = lineCount(x.code, '+'), del = lineCount(x.code, '-');
   if (pts.length) t.push(`<button class="tile t-pts" data-scroll="check"></button>`);
-  if (nWhy) t.push(`<button class="tile t-why" data-open="f-why"><b>${nWhy}</b><span>${plural(nWhy, 'reason why', 'reasons why')}</span></button>`);
-  if (nTests) t.push(`<button class="tile t-tests" data-open="tests"><b>${nTests}</b><span>${plural(nTests, 'test', 'tests')}</span></button>`);
-  if (nGaps) t.push(`<button class="tile t-gap" data-open="tests"><b>${nGaps}</b><span>untested</span></button>`);
-  if (x.code.length) t.push(`<button class="tile t-code" data-open="f-code"><b>${add || del ? `<span class="add-n">+${add}</span> <span class="del-n">−${del}</span>` : x.code.length}</b><span>${add || del ? 'lines' : plural(x.code.length, 'part of code', 'parts of code')}</span></button>`);
+  if (nWhy) t.push(`<button class="tile t-why" data-open="f-why"><b>${nWhy}</b><span>${TXT.reasonWhy(nWhy)}</span></button>`);
+  if (nTests) t.push(`<button class="tile t-tests" data-open="tests"><b>${nTests}</b><span>${TXT.test(nTests)}</span></button>`);
+  if (nGaps) t.push(`<button class="tile t-gap" data-open="tests"><b>${nGaps}</b><span>${TXT.untested}</span></button>`);
+  if (x.code.length) t.push(`<button class="tile t-code" data-open="f-code"><b>${add || del ? `<span class="add-n">+${add}</span> <span class="del-n">−${del}</span>` : x.code.length}</b><span>${add || del ? TXT.lines : TXT.partOfCode(x.code.length)}</span></button>`);
   return t.length ? `<div class="tiles">${t.join('')}</div>` : '';
 }
 const labelOf = id => { const s = allPages.find(q => q.id === id); return s ? s.label : id; };
@@ -417,29 +497,29 @@ function users(p, x) {
   const list = Object.entries(x.users), away = {};
   Object.entries(x.elsewhere || {}).forEach(([f, pid]) => (away[pid] = away[pid] || []).push(f));
   const names = (p.symbols || []).map(s => `<code>${esc(s)}</code>`).join(', ');
-  const there = Object.entries(away).map(([pid, fs]) => ` More tests and code that use these names are on <a href="#${esc(pid)}">${esc(labelOf(pid))}</a>: ` +
-    fs.map(f => `<code title="${esc(f)}">${esc(short(f))}</code>`).join(', ') + '.').join('');
-  return `<div class="users"><span class="lbl">Who else uses this</span>` + (list.length
-    ? `Code outside this journey also uses ${names}: ${list.map(([f, l]) => `<code title="${esc(f)}:${l}">${esc(short(f))}:${l}</code>`).join(', ')}.`
-    : there ? `This page shares ${names} with another page.` : `No code outside this journey uses ${names}.`) + there + '</div>';
+  const there = Object.entries(away).map(([pid, fs]) => TXT.moreOn(`<a href="#${esc(pid)}">${esc(labelOf(pid))}</a>`,
+    fs.map(f => `<code title="${esc(f)}">${esc(short(f))}</code>`).join(', '))).join('');
+  return `<div class="users"><span class="lbl">${TXT.whoElse}</span>` + (list.length
+    ? TXT.alsoUses(names, list.map(([f, l]) => `<code title="${esc(f)}:${l}">${esc(short(f))}:${l}</code>`).join(', '))
+    : there ? TXT.shares(names) : TXT.nobodyUses(names)) + there + '</div>';
 }
-const unshown = x => x.unshown && x.unshown.length ? fold(`Not shown on any page · ${x.unshown.length} part${x.unshown.length > 1 ? 's' : ''}`,
-  '<p class="mute">This changed code is on no page. Nobody explains it. Read it yourself.</p>' + x.unshown.map(code).join(''), 'unflagged') : '';
+const unshown = x => x.unshown && x.unshown.length ? fold(TXT.unshownFold(x.unshown.length),
+  `<p class="mute">${TXT.unshownText}</p>` + x.unshown.map(code).join(''), 'unflagged') : '';
 
 function page(p) {
   const x = X[p.id], b = branchOfPage[p.id], layer = laneOf[p.id] || (b && laneOf[b.from]);
   const c = layer ? colour(layer) : '--c:var(--br)';
   let h = `<section class="page" data-id="${p.id}" style="${c}"><p class="kick">${MULTI ? `<span class="lname">${esc(LINES[p.line].name)}</span>` : ''}${b ? `<span class="br">⑂ ${esc(b.label)}</span>` : ''}` +
-    (layer ? `<span class="layer lc">${esc(layer)}</span>` : '') + `<span>${esc(p.kick || p.g)}</span></p>`;
-  h += `<h1>${md(p.title)}${isHeart(p.id) ? ' <span class="heart">❤ the heart</span>' : ''}</h1>`;
+    (layer ? `<span class="layer lc">${esc(layer)}</span>` : '') + `<span>${esc(p.kick || TXT.g[p.g] || p.g)}</span></p>`;
+  h += `<h1>${md(p.title)}${isHeart(p.id) ? ` <span class="heart">${TXT.heart}</span>` : ''}</h1>`;
   if (p.sub) h += `<p class="sub">${md(p.sub)}</p>`;
   if (b && b.gone && b.gone.length && b.pages[0].id === p.id)
-    h += `<p class="gonebar">This path no longer passes: ${b.gone.map(g => `<s title="${esc(g.was)}">${esc(g.gone)}</s>`).join(', ')}</p>`;
+    h += `<p class="gonebar">${TXT.noLonger} ${b.gone.map(g => `<s title="${esc(g.was)}">${esc(g.gone)}</s>`).join(', ')}</p>`;
   h += pictures(p.pictures);
   if (p.contract) h += `<div class="contract"><div class="lbl">${md(p.contract.label)}</div>${(p.contract.before || []).map(l => `<code class="d">${esc(l)}</code>`).join('')}${p.contract.after.map(l => `<code class="a">${esc(l)}</code>`).join('')}</div>`;
   h += tiles(p, x);
   h += users(p, x);
-  h += fold('Show me the code', x.code.map(code).join(''), 'f-code');
+  h += fold(TXT.showCode, x.code.map(code).join(''), 'f-code');
   h += tests(p, x) + why(p.why) + unshown(x);
   h += (p.checks || []).map(c => check(c, x.checkCode[c.id])).join('') + x.findings.map(f => check(f, f.view)).join('');
   return h + '</section>';
@@ -447,19 +527,19 @@ function page(p) {
 function cover() {
   const c = D.cover;
   let h = `<section class="page cover" data-id="cover"><div class="c-head"><div class="c-t">` +
-    (c.answer ? `<span class="eyebrow">${md(c.title)}</span><h1 class="answer">${md(c.answer)}</h1>` : `<span class="eyebrow">The problem</span><h1>${md(c.title)}</h1>`) +
+    (c.answer ? `<span class="eyebrow">${md(c.title)}</span><h1 class="answer">${md(c.answer)}</h1>` : `<span class="eyebrow">${TXT.problem}</span><h1>${md(c.title)}</h1>`) +
     (MULTI ? `<ol class="c-lines">${LINES.map(l => `<li><a href="#${l.heart}" data-go="${l.heart}">${esc(l.name)}</a> ${md(l.answer)}</li>`).join('')}</ol>` : '') +
     `</div><div class="stats" id="cstats"></div></div><div class="cmap" id="cmap"></div>`;
-  if ((D.branches || []).length) h += `<div class="c-branches">Other paths: ${D.branches.map(b => `<a class="chip" href="#${b.pages[0].id}" data-go="${b.pages[0].id}">⑂ ${esc(b.label)}</a>`).join('')}</div>`;
-  h += `<div class="c-foot">` + LINES.map(l => `<a class="heartbtn" href="#${l.heart}" data-go="${l.heart}" style="${laneOf[l.heart] ? colour(laneOf[l.heart]) : ''}">${MULTI ? `❤ ${esc(l.name)} →` : 'Ride to the heart →'}</a>`).join('') +
-    `<div class="c-legend"><span>${badge('decide')}to decide</span><span>${badge('check')}to check</span><span><i style="border:2px dashed var(--mute)"></i>unchanged</span></div>`;
+  if ((D.branches || []).length) h += `<div class="c-branches">${TXT.otherPathsCover} ${D.branches.map(b => `<a class="chip" href="#${b.pages[0].id}" data-go="${b.pages[0].id}">⑂ ${esc(b.label)}</a>`).join('')}</div>`;
+  h += `<div class="c-foot">` + LINES.map(l => `<a class="heartbtn" href="#${l.heart}" data-go="${l.heart}" style="${laneOf[l.heart] ? colour(laneOf[l.heart]) : ''}">${MULTI ? `❤ ${esc(l.name)} →` : TXT.toHeart}</a>`).join('') +
+    `<div class="c-legend"><span>${badge('decide')}${TXT.decide}</span><span>${badge('check')}${TXT.check}</span><span><i style="border:2px dashed var(--mute)"></i>${TXT.unchanged}</span></div>`;
   h += '</div><div class="c-scene">';
-  if (c.answer) h += `<p class="kick"><span>Before and now</span></p>`;
+  if (c.answer) h += `<p class="kick"><span>${TXT.beforeNow}</span></p>`;
   h += `<p class="sub">${md(c.text)}</p>` + pictures(c.pictures);
-  h += `<p class="src">` + (D.why === 'records' ? 'There is no session transcript. The <i>why</i> comes from the records: ADRs, commits, the ticket. ' : 'The <i>why</i> comes from the session. ')
-    + 'A statement without proof has the label <span class="claim">claim, not proven</span>.</p>';
-  if (D.tools.length) h += `<p class="src">Other checks that ran: ${D.tools.map(t => `<b>${esc(t.tool)}</b> (${esc(t.checked) || 'no scope given'}, ${t.count} finding${t.count === 1 ? '' : 's'})`).join('; ')}.</p>`;
-  else h += `<p class="src">No other tool checked this change.${D.rules.length ? ` This repo has written rules in ${D.rules.map(r => `<code>${esc(r)}</code>`).join(', ')}. Nobody checked the change against them.` : ''}</p>`;
+  h += `<p class="src">` + (D.why === 'records' ? TXT.whyRecords : TXT.whySession)
+    + TXT.claimNote(`<span class="claim">${TXT.proofClaim}</span>`) + '</p>';
+  if (D.tools.length) h += `<p class="src">${TXT.tools(D.tools.map(t => `<b>${esc(t.tool)}</b> (${esc(t.checked) || TXT.noScope}, ${TXT.findings(t.count)})`).join('; '))}</p>`;
+  else h += `<p class="src">${TXT.noTools}${D.rules.length ? TXT.rules(D.rules.map(r => `<code>${esc(r)}</code>`).join(', ')) : ''}</p>`;
   return h + '</div></section>';
 }
 /* The cover's picture: the journey drawn big, as in design B. Bands per lane, one thick line, a badge where a point waits. */
@@ -471,10 +551,10 @@ function wrap(t, max) {
 function drawCover() {
   const n0 = countOf([...document.querySelectorAll('.check')].map(c => c.dataset.pin));
   const nTests = allPages.reduce((n, p) => n + (X[p.id].tests || []).length, 0), gaps = allPages.reduce((n, p) => n + (p.untested || []).length, 0);
-  document.getElementById('cstats').innerHTML = `<div class="stat s-decide"><b>${n0.decide}</b><span>to decide</span></div>` +
-    (n0.check ? `<div class="stat s-check"><b>${n0.check}</b><span>to check</span></div>` : '') +
-    `<div class="stat s-tests"><b>${nTests}</b><span>${plural(nTests, 'test', 'tests')}</span></div>` +
-    (gaps ? `<div class="stat s-gaps"><b>${gaps}</b><span>untested</span></div>` : '');
+  document.getElementById('cstats').innerHTML = `<div class="stat s-decide"><b>${n0.decide}</b><span>${TXT.decide}</span></div>` +
+    (n0.check ? `<div class="stat s-check"><b>${n0.check}</b><span>${TXT.check}</span></div>` : '') +
+    `<div class="stat s-tests"><b>${nTests}</b><span>${TXT.test(nTests)}</span></div>` +
+    (gaps ? `<div class="stat s-gaps"><b>${gaps}</b><span>${TXT.untested}</span></div>` : '');
 
   const cm = document.getElementById('cmap');
   /* On a phone the journey runs down the page, as on the end page: a wide map would show one station and empty lanes. */
@@ -515,7 +595,7 @@ function drawCover() {
     `<text x="${x}" y="${y + 4.5}" text-anchor="middle" font-size="13" font-weight="800" style="fill:var(--s-${st}-fg)">${GLYPH[st]}</text>`;
   D.journey.forEach((s, i) => { const {x, y, l} = P[i];
     if (s.grey || s.gone) {
-      g += `<g><title>${esc(s.grey ? s.at + ' · no change' : s.was + ' · the journey no longer passes here')}</title><circle cx="${x}" cy="${y}" r="12" style="fill:var(--card);stroke:var(--mute)" stroke-width="4" stroke-dasharray="4 4"/>` +
+      g += `<g><title>${esc(s.grey ? s.at + ' · ' + TXT.noChange : s.was + ' · ' + TXT.notPassed)}</title><circle cx="${x}" cy="${y}" r="12" style="fill:var(--card);stroke:var(--mute)" stroke-width="4" stroke-dasharray="4 4"/>` +
         label(x, y + 34, s.grey || s.gone, l, 13, 600, 'var(--mute)', s.gone ? 'text-decoration="line-through"' : '', step * SMALL * 1.6) + '</g>';
       return; }
     const n1 = countOf(pinsOn(s.id)), heart = isHeart(s.id), mark = D.lanes[i].mark;
@@ -528,29 +608,29 @@ function drawCover() {
       marks.forEach((st, j) => h += sbadge(x + 40 + j * 25, y - 18, st));
     } else {
       h += `<circle cx="${x}" cy="${y}" r="16" style="fill:${mark === 'added' ? lv(l) : 'var(--card)'};stroke:${lv(l)}" stroke-width="7"/>` + label(x, y + 39, s.label, l, 14.5, 700);
-      if (mark === 'added') h += `<rect x="${x - 54}" y="${y - 31}" width="42" height="20" rx="6" style="fill:var(--ink)"/><text x="${x - 33}" y="${y - 17}" text-anchor="middle" font-size="11" font-weight="700" style="fill:var(--bg)">NEW</text>`;
+      if (mark === 'added') h += `<rect x="${x - 54}" y="${y - 31}" width="42" height="20" rx="6" style="fill:var(--ink)"/><text x="${x - 33}" y="${y - 17}" text-anchor="middle" font-size="11" font-weight="700" style="fill:var(--bg)">${TXT.isNew}</text>`;
       marks.forEach((st, j) => h += sbadge(x + 22 + j * 25, y - 20, st));
     }
     g += h + '</a>';
   });
-  cm.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="The journey map">${g}</svg>`;
+  cm.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="${TXT.mapLabel}">${g}</svg>`;
   const edges = () => { cm.classList.toggle('more-l', cm.scrollLeft > 2); cm.classList.toggle('more-r', cm.scrollLeft + cm.clientWidth < cm.scrollWidth - 2); };
   cm.onscroll = edges; edges();
 }
 function news() {
   if (!D.news || !D.news.length) return '';
-  return `<section class="page" data-id="new"><p class="kick"><span>Before we start</span></p><h1>New in this book</h1><p class="sub">This change adds or renames ${D.news.length} thing${D.news.length > 1 ? 's' : ''}. The page that uses each one explains it.</p><div class="groups">` +
-    D.news.map(n => `<div class="grp"><b><code>${esc(n.name)}</code> · ${esc(n.kind)}</b><span>${md(n.text)}${n.page ? ` <a href="#${esc(n.page)}">→</a>` : ''}</span></div>`).join('') + '</div></section>';
+  return `<section class="page" data-id="new"><p class="kick"><span>${TXT.beforeStart}</span></p><h1>${TXT.newInBook}</h1><p class="sub">${TXT.newSub(D.news.length)}</p><div class="groups">` +
+    D.news.map(n => `<div class="grp"><b><code>${esc(n.name)}</code> · ${esc(TXT.kind[n.kind] || n.kind)}</b><span>${md(n.text)}${n.page ? ` <a href="#${esc(n.page)}">→</a>` : ''}</span></div>`).join('') + '</div></section>';
 }
 function behind() {
   const t = D.totals, x = X.behind;
-  let h = `<section class="page" data-id="behind"><p class="kick"><span>Behind the scenes</span></p><h1>The files the journey does not show</h1><p class="sub">This change has ${t.files} files. The journey shows ${t.shown}. The others are part of the change too, so check them. Each group says what its files do.</p>`;
+  let h = `<section class="page" data-id="behind"><p class="kick"><span>${TXT.behind}</span></p><h1>${TXT.behindTitle}</h1><p class="sub">${TXT.behindSub(t.files, t.shown)}</p>`;
   h += `<div class="groups">${(D.groups || []).map(g => `<div class="grp"><b>${md(g.name)}</b><span>${md(g.text)}</span></div>`).join('')}</div>`;
   h += unshown(x) + x.findings.map(f => check(f, f.view)).join('');
   return h + '</section>';
 }
 function end() {
-  return `<section class="page" data-id="end"><p class="kick"><span>The end</span></p><h1>The whole story on one page</h1><p class="retell">${md(D.retell)}</p><div class="tally" id="tally"></div><div class="endmap" id="endmap"></div></section>`;
+  return `<section class="page" data-id="end"><p class="kick"><span>${TXT.theEnd}</span></p><h1>${TXT.endTitle}</h1><p class="retell">${md(D.retell)}</p><div class="tally" id="tally"></div><div class="endmap" id="endmap"></div></section>`;
 }
 document.getElementById('t').textContent = D.title;
 document.getElementById('meta').textContent = D.meta || '';
@@ -611,15 +691,15 @@ function lanes() {
   D.journey.forEach((s, i) => {
     const l = D.lanes[i], at = `grid-row:${LANES.indexOf(l.layer) + 1};grid-column:${i + 2}`;
     let cell;
-    if (s.grey) cell = `<span class="stop m-same" title="${esc(s.at)} · no change">${esc(s.grey)}</span>`;
-    else if (s.gone) cell = `<span class="stop m-removed" title="${esc(s.was)} · the journey no longer passes here">${esc(s.gone)}</span>`;
+    if (s.grey) cell = `<span class="stop m-same" title="${esc(s.at)} · ${TXT.noChange}">${esc(s.grey)}</span>`;
+    else if (s.gone) cell = `<span class="stop m-removed" title="${esc(s.was)} · ${TXT.notPassed}">${esc(s.gone)}</span>`;
     else cell = stop(s.id, s.g, s.label, `m-${l.mark} ${isHeart(s.id) ? 'heart-stop' : ''} ${ob && ob.from === s.id ? 'keep' : ''}`, colour(l.layer));
     h += `<div class="cell${newLine(i) ? ' line-start' : ''}" data-i="${i}" style="${at}">${cell}</div>`;
     const chips = (D.branches || []).filter(b => b.from === s.id).map(b =>
       `<a class="chip ${ob === b ? 'on' : ''}" href="#${b.pages[0].id}" data-go="${b.pages[0].id}">⑂ ${esc(b.label)}${dots(b.pages.flatMap(p => pinsOn(p.id)))}</a>`).join('');
     if (chips) h += `<div class="cell branches" data-from="${i}" style="grid-row:${LANES.length + 1};grid-column:${i + 2}">${chips}</div>`;
   });
-  if ((D.branches || []).length) h += `<div class="lane br" style="grid-row:${LANES.length + 1};grid-column:1"><b>⑂</b>Other paths</div>`;
+  if ((D.branches || []).length) h += `<div class="lane br" style="grid-row:${LANES.length + 1};grid-column:1"><b>⑂</b>${TXT.otherPaths}</div>`;
   map.innerHTML = h;
   requestAnimationFrame(wires);
 }
@@ -657,29 +737,29 @@ function wires() {
 }
 function legend() {
   const n = m => D.lanes.filter(l => l.mark === m).length;
-  const words = {added: 'new', changed: 'changed', same: 'unchanged', removed: 'removed'};
+  const words = TXT.mark;
   document.getElementById('legend').innerHTML = ['added', 'changed', 'same', 'removed'].filter(n)
-    .map(m => `<span class="l-${m}"><i></i>${n(m)} ${words[m]}</span>`).join('') + '<span class="l-heart"><i></i>❤ the heart</span>' +
-    `<span class="l-sev">${badge('decide')} to decide ${badge('check')} to check ${badge('holds')} holds</span>`;
+    .map(m => `<span class="l-${m}"><i></i>${n(m)} ${words[m]}</span>`).join('') + `<span class="l-heart"><i></i>${TXT.heart}</span>` +
+    `<span class="l-sev">${badge('decide')} ${TXT.decide} ${badge('check')} ${TXT.check} ${badge('holds')} ${TXT.holds}</span>`;
 }
 function draw() {
   sections.forEach(p => p.classList.toggle('on', p.dataset.id === cur));
   document.body.classList.toggle('cover-on', cur === 'cover');
   document.body.classList.toggle('end-on', cur === 'end');
   const ob = branchOfPage[cur];
-  document.getElementById('bk').innerHTML = stop('cover', '', 'Cover') + (D.news && D.news.length ? stop('new', '', 'New in this book') : '') +
-    stop('behind', '', 'Behind the scenes') + stop('end', '', 'The end');
+  document.getElementById('bk').innerHTML = stop('cover', '', TXT.cover) + (D.news && D.news.length ? stop('new', '', TXT.newInBook) : '') +
+    stop('behind', '', TXT.behind) + stop('end', '', TXT.theEnd);
   lanes();
   document.querySelectorAll('.check').forEach(c => { const v = state[c.dataset.pin];
     c.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === v));
-    c.querySelector('.acts .mute').textContent = v === 'ok' ? 'You: holds' : v === 'fix' ? 'You: needs work' : '';
+    c.querySelector('.acts .mute').textContent = v === 'ok' ? TXT.youHolds : v === 'fix' ? TXT.youFix : '';
     c.dataset.st = statusOf(c.dataset.pin); });
   document.querySelectorAll('.tile.t-pts').forEach(t => { const n = countOf(pinsOn(t.closest('.page').dataset.id));
-    t.innerHTML = (n.decide ? `<b class="n-decide">${n.decide}</b><span>to decide</span>` : '') + (n.check ? `<b class="n-check">${n.check}</b><span>to check</span>` : '') +
-      (!n.decide && !n.check ? `<b class="n-holds">✓</b><span>${n.holds} ${plural(n.holds, 'holds', 'hold')}</span>` : ''); });
-  document.getElementById('pos').textContent = ob ? `branch · page ${ob.pages.findIndex(p => p.id === cur) + 1} of ${ob.pages.length}` : `page ${MAIN.indexOf(cur) + 1} of ${MAIN.length}`;
+    t.innerHTML = (n.decide ? `<b class="n-decide">${n.decide}</b><span>${TXT.decide}</span>` : '') + (n.check ? `<b class="n-check">${n.check}</b><span>${TXT.check}</span>` : '') +
+      (!n.decide && !n.check ? `<b class="n-holds">✓</b><span>${n.holds} ${plural(n.holds, TXT.holds, TXT.holdsMany)}</span>` : ''); });
+  document.getElementById('pos').textContent = ob ? TXT.posBranch(ob.pages.findIndex(p => p.id === cur) + 1, ob.pages.length) : TXT.pos(MAIN.indexOf(cur) + 1, MAIN.length);
   document.getElementById('prev').disabled = prev() === cur; document.getElementById('next').disabled = next() === cur;
-  document.title = (cur === 'cover' ? '' : byId(cur).querySelector('h1').textContent.replace(' ❤ the heart', '') + ' · ') + D.title;
+  document.title = (cur === 'cover' ? '' : byId(cur).querySelector('h1').textContent.replace(' ' + TXT.heart, '') + ' · ') + D.title;
   if (cur === 'cover') drawCover();
   if (cur === 'end') drawEnd();
 }
@@ -692,18 +772,18 @@ function journeyRows(pins) {
       h += `<a class="eline" href="#${l.heart}" data-go="${l.heart}"><b>${esc(l.name)}</b><span>${md(l.answer)}</span></a>`; }
     if (s.grey) { h += row('egrey', '', s.grey, '', null, ''); return; }
     if (s.gone) { h += row('egrey egone', '', s.gone, '', null, ''); return; }
-    h += row(isHeart(s.id) ? 'eheart' : markOf(s.id) === 'added' ? 'eadded' : '', s.g, (isHeart(s.id) ? '❤ ' : '') + s.label, s.bn, s.id, pins(pinsOn(s.id)), colour(D.lanes[i].layer));
+    h += row(isHeart(s.id) ? 'eheart' : markOf(s.id) === 'added' ? 'eadded' : '', TXT.g[s.g] || s.g, (isHeart(s.id) ? '❤ ' : '') + s.label, s.bn, s.id, pins(pinsOn(s.id)), colour(D.lanes[i].layer));
     (D.branches || []).filter(b => b.from === s.id).forEach(b =>
       h += row('ebranch', '', '⑂ ' + b.label, b.bn, b.pages[0].id, pins(b.pages.flatMap(p => pinsOn(p.id)))) +
         (b.gone || []).map(g => row('ebranch egrey egone', '', g.gone, '', null, '')).join(''));
   });
   const rest = pinsOn('behind');
-  if (rest.length) h += row('', '', 'Behind the scenes', '', 'behind', pins(rest));
+  if (rest.length) h += row('', '', TXT.behind, '', 'behind', pins(rest));
   return h;
 }
 function drawEnd() {
   const n = countOf([...document.querySelectorAll('.check')].map(c => c.dataset.pin));
-  document.getElementById('tally').innerHTML = `<span>${badge('decide')} ${n.decide} to decide</span><span>${badge('check')} ${n.check} to check</span><span>${badge('holds')} ${n.holds} ${plural(n.holds, 'holds', 'hold')}</span>`;
+  document.getElementById('tally').innerHTML = `<span>${badge('decide')} ${n.decide} ${TXT.decide}</span><span>${badge('check')} ${n.check} ${TXT.check}</span><span>${badge('holds')} ${n.holds} ${plural(n.holds, TXT.holds, TXT.holdsMany)}</span>`;
   document.getElementById('endmap').innerHTML = journeyRows(ids => ids.map(p => `<span class="epin">${badge(statusOf(p))}<span>${esc(document.querySelector(`[data-pin="${CSS.escape(p)}"] h3`).textContent)}</span></span>`).join(''));
 }
 document.addEventListener('click', e => {
@@ -725,7 +805,7 @@ window.addEventListener('hashchange', () => { const h = location.hash.slice(1); 
 const THEME = 'storybook:theme', root = document.documentElement, sysDark = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : sysDark.matches;
 function showTheme() { const b = document.getElementById('theme'), to = isDark() ? 'light' : 'dark';
-  b.textContent = isDark() ? '☀' : '☾'; b.title = b.ariaLabel = `Switch to ${to} mode`; }
+  b.textContent = isDark() ? '☀' : '☾'; b.title = b.ariaLabel = to === 'light' ? TXT.toLight : TXT.toDark; }
 if (store.get(THEME)) root.dataset.theme = store.get(THEME);
 document.getElementById('theme').onclick = () => {
   root.dataset.theme = isDark() ? 'light' : 'dark';
