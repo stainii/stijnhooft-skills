@@ -29,9 +29,9 @@ Run them with `python3`, from the repo root, by their path in this skill's folde
   session started (from the conversation, or `git reflog`). Name: `<branch>--<YYYY-MM-DD-HHMM>`.
 - `ticket`: the branch since its merge-base with the default branch. Pass `--ticket`. Name:
   `<branch>`. A branch built on another feature branch is compared with that branch:
-  `--against <branch>`. A branch that is already merged has its merge-base at its own tip, so
-  `--ticket` finds no change: check out the branch and pass `--base <sha>`, the first parent of the
-  merge commit (`git log --merges --first-parent <default branch>` finds it).
+  `--against <branch>`. A branch that is already merged needs no checkout: `--ticket --head <branch>`
+  names its merge commit `<merge>`; then pass `--base <merge>^ --head <merge>`. For a squashed merge,
+  `<merge>` is the squashed commit.
 - No argument: ask which.
 
 The book is the folder `.claude/storybooks/<name>/` (slashes in the name become `-`). Confirm with
@@ -47,8 +47,8 @@ With `--ticket` the base is a guess, so the summary says **UNCONFIRMED BASE** an
 files. Ask the user "Compare with `<default branch>`?" in one line. If it also says **CHECK BASE**,
 name the other branches and ask which to compare with. Then run `gather.py` again with the answer.
 
-Read code as **hunks, never the whole diff**: `git diff <base> -- <path>`, one read-tier file at a
-time. `<base>` is the commit (sha) that `gather.py` printed, never a branch name: a branch moves. A skim or skip file needs its path, not its lines.
+Read code as **hunks, never the whole diff**: one read-tier file at a time, with the `git diff`
+line that `gather.py` printed. A skim or skip file needs its path, not its lines.
 
 Then the why: the ask, every decision, the dead ends, the user's corrections. No conversation to
 draw from (a `ticket` whose sessions you did not see): take the why from the ticket, the ADRs and
@@ -98,7 +98,7 @@ Done when every read-tier file is on a page, in a group, or named as code no pag
 Read [WRITING.md](WRITING.md) first: every text in the book follows it. Write the book in the
 language of the session, and set `lang` to it: `"nl"` for Dutch, `"en"` (the default) for English.
 The page's own words (buttons, headings, labels) follow `lang`. For another language, write in
-English and leave `lang` out. Then write `book.json`:
+English and leave `lang` out. Then write `book.json` with your file-write tool, not a shell heredoc:
 
 - **Pages**, in journey order: the title, at most two sentences, the **pictures** (the smallest
   view that makes the point: a timeline for dates, a flow for a path, the user's screen, a table),
@@ -114,7 +114,8 @@ English and leave `lang` out. Then write `book.json`:
   point you checked and found sound stays, with `"sev": "ok"`.
 - The **cover**: the problem as the user saw it, the change in one sentence (`answer`), and the
   user's example as a before and a now picture.
-- **News** (new or renamed things), **groups** (files no page shows, and what they do), and the **retell**.
+- **News** (new or renamed things), **groups** (files, or `path:from-to` parts of a file, that no
+  page shows, and what they do), and the **retell**.
 
 Done when every decision from the conversation has a "Why like this?", every agent default has
 a review point, and every piece of code says what it does.
@@ -140,8 +141,9 @@ When `*.findings.json` files sit in the book's folder, read [FINDINGS.md](FINDIN
 Run `build.py .claude/storybooks/<name>`. It prints `ok <path>`, or one problem per line: a changed
 file no page shows and no group explains, a reference past the end of its file, a "Why" with no
 proof and no claim mark, a review point without its decision, a retell longer than four
-sentences. Fix each and run it again. A line starting with `note:` is a WRITING.md guideline the
-book breaks: fix it when the page reads better for it.
+sentences. Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
+a sentence over 20 words, or code that names none of its page's symbols (probably the wrong lines).
+Fix it when the page reads better for it.
 
 Done when `build.py` prints `ok`.
 

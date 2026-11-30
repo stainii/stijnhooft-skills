@@ -27,7 +27,8 @@ interface Book {
   journey?: (Page | Grey | Gone)[]; // the main journey in order: Given, When, Then ... back to what the user sees
   branches?: Branch[];
   lines?: Line[];                // the journeys of a change that holds more than one, each a line on the metro map
-  groups?: { name: string; match: string[]; text: Text }[]; // "Behind the scenes": files no page shows (globs, ** ok)
+  groups?: { name: string; match: string[]; text: Text }[]; // "Behind the scenes": files no page shows (globs, ** ok),
+                                 // or a Ref for part of a file: "src/Big.kt:77-123"
   retell: Text;                  // the last page: four sentences or fewer; with lines, two per line
 }
 

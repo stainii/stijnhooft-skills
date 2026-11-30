@@ -8,7 +8,7 @@ REQUIRED = ["title", "why", "cover", "retell"]
 LANGS = {"en", "nl"}  # the languages template.html has its own words in
 RESERVED = {"cover", "new", "behind", "end"}  # the pages every book has; a page, branch or review point with one of these ids is lost
 SENTENCE = re.compile(r"[^.!?]+[.!?]+(?=\s|$)")
-LONG_SENTENCE = 25
+LONG_SENTENCE = 20  # WRITING.md
 WORDS = {4: "four", 6: "six", 8: "eight", 10: "ten"}
 
 # A guess at the layer of the code, from its path. The agent's "layer" beats it. First choice: the folder closest to
@@ -127,6 +127,11 @@ def mark(stop, facts):
     return "added" if files and all(status.get(f) == "A" for f in files) else "changed"
 
 
+def group_spans(book):
+    """The parts of files a group explains: its "path:from-to" entries. The other entries are globs."""
+    return [Span.parse(m) for g in book.get("groups", []) for m in g.get("match", []) if Span.parse(m)]
+
+
 def matches(patterns, path):
     return any(re.fullmatch(_glob(p), path) for p in patterns)
 
@@ -196,7 +201,9 @@ def problems(book, facts, source):
         if not p.get("code"):
             out.append(f"{where}: no code: name the changed lines this page is about")
         for ref in p.get("code", []):
-            _place(ref, f"{where} code", source, out)
+            if not _place(ref, f"{where} code", source, out) and not _names(ref, p.get("symbols"), source):
+                notes.append(f"{where}: code {ref} holds none of the page's symbols ({', '.join(p['symbols'])}): "
+                             "check the lines")
         for t in p.get("tests", []):
             _place(t.get("at"), f"{where} test", source, out)
         for c in p.get("checks", []):
@@ -218,11 +225,12 @@ def problems(book, facts, source):
                          "the code to the page")
         if len(sentences(p.get("sub"))) > 2:
             notes.append(f"{where}: the line under the title has more than two sentences")
-        for text in [p.get("title"), p.get("sub")] + [w.get("text") for w in p.get("why", [])]:
-            for s in sentences(text):
-                if len(s.split()) > LONG_SENTENCE:
-                    notes.append(f"{where}: a sentence of {len(s.split())} words: {s.strip()[:60]}...")
+        _long(prose(p), where, notes)
 
+    cover = book["cover"]
+    _long([cover.get("title"), cover.get("text"), cover.get("answer"), book["retell"]]
+          + [n.get("text") for n in book.get("news", [])] + [g.get("text") for g in book.get("groups", [])]
+          + [line.get("answer") for line in book.get("lines", [])], "cover, news, groups or retell", notes)
     if len(sentences(book["cover"].get("answer"))) > 1:
         notes.append("cover: the answer has more than one sentence")
     most = max(4, 2 * len(book["lines"])) if book.get("multi") else 4
@@ -231,6 +239,11 @@ def problems(book, facts, source):
 
     shown = {Span.parse(r).path for p in all_pages for r in code_refs(p) if Span.parse(r)}
     shown |= {Span.parse(s["at"]).path for s in book["journey"] if "grey" in s and Span.parse(s.get("at"))}
+    for g in book.get("groups", []):
+        for ref in g.get("match", []):
+            if Span.parse(ref):
+                _place(ref, f"group {g.get('name')!r}", source, out)
+    shown |= {s.path for s in group_spans(book)}
     grouped = [g.get("match", []) for g in book.get("groups", [])]
     for f in facts["files"]:
         path = f["path"]
@@ -238,6 +251,27 @@ def problems(book, facts, source):
             continue
         out.append(f"{path}: changed, but no page shows it and no group explains it")
     return out, notes
+
+
+def prose(page):
+    """Every text on a page that a reader reads as sentences."""
+    out = [page.get(k) for k in ("kick", "title", "sub", "bn")] + list(page.get("does") or [])
+    out += [(page.get("contract") or {}).get("label")]
+    for w in page.get("why", []):
+        out += [w.get("title"), w.get("text")] + list(w.get("alternatives") or [])
+    out += [t.get("proves") for t in page.get("tests", [])] + [u.get("text") for u in page.get("untested", [])]
+    for c in page.get("checks", []):
+        out += [c.get("title"), c.get("text"), c.get("ask")] + [st.get("text") for st in c.get("steps", [])]
+        out += [(c.get(k) or {}).get("text") for k in ("says", "does")]
+    return out
+
+
+def _long(texts, where, notes):
+    """A note per sentence longer than WRITING.md allows."""
+    for text in texts:
+        for s in sentences(text if isinstance(text, str) else None):
+            if len(s.split()) > LONG_SENTENCE:
+                notes.append(f"{where}: a sentence of {len(s.split())} words: {s.strip()[:60]}...")
 
 
 def _lines(book, all_pages, out):
@@ -266,10 +300,22 @@ def _lines(book, all_pages, out):
 
 
 def _place(ref, where, source, out):
+    """Adds the problem when the ref does not point inside an existing file, and returns whether it did."""
     span = Span.parse(ref)
     if not span:
         out.append(f"{where}: {ref!r} needs line numbers: path:line or path:from-to")
-        return
+        return True
     problem = source.place_problem(span)
     if problem:
         out.append(f"{where}: {problem}")
+    return bool(problem)
+
+
+def _names(ref, symbols, source):
+    """Whether the lines of a ref name one of the symbols, or the page has none to check: a ref that names none is
+    probably the wrong lines."""
+    if not symbols:
+        return True
+    span = Span.parse(ref)
+    text = "\n".join(span.lines_of(source.text(span.path) or []))
+    return any(re.search(rf"(?<![\w$]){re.escape(sym)}(?![\w$])", text) for sym in symbols)

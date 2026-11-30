@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect the mechanical facts of a change set into <book-dir>/facts.json.
 
-usage: gather.py <book-dir> (--base <rev> | --ticket | --against <branch>)
+usage: gather.py <book-dir> (--base <rev> | --ticket | --against <branch>) [--head <rev>]
 """
 import argparse
 import json
@@ -80,11 +80,12 @@ def tier(f):
     return "read"
 
 
-def changed_files(base, cwd, env):
-    """Every file that differs between <base> and the working tree, as the snapshot index sees it."""
-    counts = dict(_numstat(base, cwd, env))
+def changed_files(base, cwd, env, head=None):
+    """Every file that differs between <base> and <head>, or the working tree as the snapshot index sees it."""
+    ends = [base] + ([head] if head else [])
+    counts = dict(_numstat(ends, cwd, env))
     files = []
-    for st, old, path in _name_status(base, cwd, env):
+    for st, old, path in _name_status(ends, cwd, env):
         add, dele = counts.get(path) or (0, 0)
         f = {"path": path, "status": st[0], "add": add, "del": dele}
         if old:
@@ -95,9 +96,9 @@ def changed_files(base, cwd, env):
     return files
 
 
-def _numstat(base, cwd, env):
+def _numstat(ends, cwd, env):
     """(path, (added, deleted)); a rename comes as "a\td\t" followed by old and new path."""
-    out = git("diff", "--numstat", "-z", "-M", "-C", base, cwd=cwd, env=env).split("\0")
+    out = git("diff", "--numstat", "-z", "-M", "-C", *ends, cwd=cwd, env=env).split("\0")
     i = 0
     while i < len(out) - 1:
         add, dele, path = out[i].split("\t")
@@ -107,9 +108,9 @@ def _numstat(base, cwd, env):
         yield path, None if add == "-" else (int(add), int(dele))
 
 
-def _name_status(base, cwd, env):
+def _name_status(ends, cwd, env):
     """(status, old path or None, path); R and C carry a similarity and two paths."""
-    out = git("diff", "--name-status", "-z", "-M", "-C", base, cwd=cwd, env=env).split("\0")
+    out = git("diff", "--name-status", "-z", "-M", "-C", *ends, cwd=cwd, env=env).split("\0")
     i = 0
     while i < len(out) - 1:
         st = out[i]
@@ -144,12 +145,12 @@ def rev(name, root):
         return None
 
 
-def other_work(base, against, root):
-    """Work from other branches between the base and HEAD, which the change would wrongly take in: a branch this one
+def other_work(base, against, root, head="HEAD"):
+    """Work from other branches between the base and the head, which the change would wrongly take in: a branch this one
     builds on (its fork point with HEAD lies past the base), or a merge of commits the base does not hold. This
     branch with its remote copies, the compared branch, a branch built on top of HEAD, and a pull from the upstream
     do not count."""
-    head, up = rev("HEAD", root), rev("@{upstream}", root)
+    head, up = rev(head, root), rev("@{upstream}", root)
     remotes = set(git("remote", cwd=root).split())
 
     def branch(ref):  # origin/feature/a and feature/a are one branch
@@ -166,11 +167,11 @@ def other_work(base, against, root):
         if sha == head or name.endswith("/HEAD") or branch(name) == skip \
                 or (kind == "refs/remotes" and branch(name) in local):
             continue
-        fork = git("merge-base", sha, "HEAD", cwd=root).strip()
+        fork = git("merge-base", sha, head, cwd=root).strip()
         if fork != head and not is_ancestor(fork, base, root):
             parents[name] = sha
     merges = []
-    for line in git("log", "--merges", "--format=%H %P", f"{base}..HEAD", cwd=root).splitlines():
+    for line in git("log", "--merges", "--format=%H %P", f"{base}..{head}", cwd=root).splitlines():
         merge, _, *merged = line.split()
         if any(not is_ancestor(p, base, root) and not (up and is_ancestor(p, up, root))
                and not any(is_ancestor(p, tip, root) for tip in parents.values()) for p in merged):
@@ -194,6 +195,17 @@ def suggested_groups(files):
     return out
 
 
+def merging(tip, against, root):
+    """The merge commit on <against> that brought <tip> in from a branch, or None: a fresh branch with work nobody
+    committed yet has its merge-base at its tip too, but its tip sits on <against> itself."""
+    for line in git("rev-list", "--first-parent", "--merges", "--parents", "--reverse", f"{tip}..{against}",
+                    cwd=root).splitlines():
+        merge, first, *others = line.split()
+        if not is_ancestor(tip, first, root) and any(is_ancestor(tip, o, root) for o in others):
+            return merge
+    return None
+
+
 def books_folder(book_dir, root):
     """The folder holding every book and its output, relative to the repo: never part of the change."""
     try:
@@ -202,16 +214,17 @@ def books_folder(book_dir, root):
         return None
 
 
-def collect(base, root, env):
-    """The facts a book is built on; build.py calls this too, so the checks see the code as it is now."""
-    files = changed_files(base, root, env)
+def collect(base, root, env, head=None):
+    """The facts a book is built on; build.py calls this too, so the checks see the code as it is now. Without a
+    head, "now" is the working tree."""
+    files = changed_files(base, root, env, head)
     totals = {"files": len(files), "add": 0, "del": 0, "read": 0, "skim": 0, "skip": 0}
     for f in files:
         f["tier"] = tier(f)
         totals["add"] += f["add"]
         totals["del"] += f["del"]
         totals[f["tier"]] += churn(f)
-    return {"base": base, "files": files, "totals": totals, "groups": suggested_groups(files)}
+    return {"base": base, "head": head, "files": files, "totals": totals, "groups": suggested_groups(files)}
 
 
 def main(argv=None):
@@ -221,17 +234,28 @@ def main(argv=None):
     scope.add_argument("--base", help="session scope: the commit the session started from")
     scope.add_argument("--ticket", action="store_true", help="the branch since its merge-base with the default branch")
     scope.add_argument("--against", help="the branch since its merge-base with this one: for a branch built on another")
+    ap.add_argument("--head", help="the end of the change, when it is not the working tree: a commit, branch or merge")
     args = ap.parse_args(argv)
     out = Path(args.book_dir)
     root = Path(git("rev-parse", "--show-toplevel").strip())
+    head = rev(args.head, root) if args.head else None
+    if args.head and not head:
+        sys.exit(f"gather.py: --head {args.head}: no such commit")
     against = default_branch(root) if args.ticket else args.against
     if against:
-        args.base = git("merge-base", against, "HEAD", cwd=root).strip()
+        args.base = git("merge-base", against, head or "HEAD", cwd=root).strip()
+        merge = args.base == rev(head or "HEAD", root) and merging(args.base, against, root)
+        if merge:
+            sys.exit(f"gather.py: this branch is already merged into {against}, by {merge[:12]}. Compare the merge "
+                     f"with its first parent: --base {merge[:12]}^ --head {merge[:12]}")
+    elif not rev(args.base, root):
+        sys.exit(f"gather.py: --base {args.base}: no such commit")
+    args.base = rev(args.base, root)
     with snapshot(root, books_folder(out, root)) as env:
-        facts = collect(args.base, root, env)
+        facts = collect(args.base, root, env, head)
     facts["against"] = against
     if against:
-        facts["otherWork"] = other_work(args.base, against, root)
+        facts["otherWork"] = other_work(args.base, against, root, head or "HEAD")
     facts["confirmed"] = not args.ticket
     out.mkdir(parents=True, exist_ok=True)
     (out / "facts.json").write_text(json.dumps(facts, indent=1), encoding="utf-8")
@@ -246,19 +270,22 @@ def summary(facts, path):
     wrong book."""
     t, files = facts["totals"], facts["files"]
     count = lambda st: sum(f["status"] == st for f in files)
-    base = facts["base"][:12]
-    lines = [f"{path}", f"base {base}" + (f" (merge-base with {facts['against']})" if facts.get("against") else "")]
+    base, tip = facts["base"][:12], (facts.get("head") or "")[:12]
+    head = f" --head {tip}" if tip else ""
+    lines = [f"{path}", f"base {base}" + (f" (merge-base with {facts['against']})" if facts.get("against") else "")
+             + f" · head {tip or 'the working tree'}"]
     if facts.get("otherWork"):
         lines.append(f"CHECK BASE: holds work from other branches: {'; '.join(facts['otherWork'])}. Ask the user what "
                      f"to compare with.")
     lines += [f"{t['files']} files, +{t['add']} -{t['del']} · read {t['read']} · skim {t['skim']} · skip {t['skip']}",
               f"added {count('A')} · deleted {count('D')} · renamed {count('R')} · copied {count('C')}"]
     if not facts["confirmed"]:
-        lines.append(f"UNCONFIRMED BASE: confirm it with the user, then run again with --base {base} or --against "
-                     f"<branch>; the files to read follow then.")
+        lines.append(f"UNCONFIRMED BASE: confirm it with the user, then run again with --base {base}{head} or --against "
+                     f"<branch>{head}; the files to read follow then.")
         return "\n".join(lines)
     if facts.get("groups"):
         lines.append("suggested groups: " + json.dumps(facts["groups"]))
+    lines.append(f"hunks of a file: git diff {base} {tip} -- <path>".replace("  ", " "))
     lines += [f"read: {f['path']} +{f['add']} -{f['del']}" for f in files if f["tier"] == "read"]
     return "\n".join(lines)
 

@@ -2,7 +2,7 @@
 """Check a book against the code and render <book-dir>.html.
 
 usage: build.py <book-dir>
-Prints "ok <path>" (with notes on WRITING.md guidelines the book breaks), or one problem per line and exits 1.
+Prints "ok <path>" and the WRITING.md guidelines the book breaks (or "no notes"), or one problem per line and exits 1.
 """
 import json
 import re
@@ -169,12 +169,12 @@ def render_data(book, book_dir, facts, root, source):
             extra[target]["unshown"].append(view(source, Span(path, a, b), context=1))
     shown_files = {Span.parse(r).path for p in all_pages for r in p.get("code", []) if Span.parse(r)}
     lanes = [{"layer": layer(s), "mark": mark(s, facts)} for s in book["journey"]]
-    return {**book, "extra": extra, "lanes": lanes, "tools": tools, "rules": [] if tools else scan.written_rules(root, source.env),
+    return {**book, "extra": extra, "lanes": lanes, "tools": tools, "rules": [] if tools else scan.written_rules(root, source),
             "totals": {**facts["totals"], "shown": len(shown_files)}}
 
 
 def build(book_dir, root, saved, env):
-    facts = gather.collect(saved["base"], root, env)
+    facts = gather.collect(saved["base"], root, env, saved.get("head"))
     source = Source(root, saved["base"], facts, env)
     book = load(book_dir)
     found, notes = problems(book, facts, source)
@@ -202,6 +202,8 @@ def main(argv=None):
     print(f"ok {book_dir.with_suffix('.html')}")
     for n in notes:
         print(f"note: {n}")
+    if not notes:
+        print("no notes: every sentence has 20 words or fewer, and each page's code names its symbols")
     return 0
 
 

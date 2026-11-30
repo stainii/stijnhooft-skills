@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gather  # noqa: E402
-from book import code_refs, layer, load, matches, pages  # noqa: E402
+from book import code_refs, group_spans, layer, load, matches, pages  # noqa: E402
 from source import Source, Span  # noqa: E402
 
 PROSE = re.compile(r"\.(md|adoc|rst|txt)$")
@@ -40,17 +40,20 @@ def git_lines(root, *args, env=None):
     return r.stdout.splitlines() if r.returncode in (0, 1) else []
 
 
-def grep(root, symbols, tests, env=None):
+def grep(root, symbols, tests, env=None, head=None):
     """{path: [line numbers]} of the tracked files (tests, or the rest) that use one of the symbols as a word in
-    code: not in a comment, nor (outside tests) in a string."""
+    code: not in a comment, nor (outside tests) in a string. With a head, the files as they are in that commit."""
     if not symbols:
         return {}
     args = ["grep", "-n", "-w", "-F", "-I"]
     for s in symbols:
         args += ["-e", s]
+    args += [head] if head else []
     word = re.compile(r"(?<![\w$])(?:" + "|".join(map(re.escape, symbols)) + r")(?![\w$])")
     hits = {}
     for line in git_lines(root, *args, env=env):
+        if head:
+            line = line[len(head) + 1:]  # "<head>:path:line:text"
         path, num, text = line.split(":", 2)
         if bool(gather.TEST.search(path)) == tests and not PROSE.search(path) and not VENDORED.search(path) \
                 and word.search(code_only(path, text, strings=not tests)):
@@ -142,7 +145,7 @@ def tests_for(page, root, source):
     new ones first, then changed, then existing."""
     found = []
     symbols = page.get("symbols", [])
-    for path, nums in grep(root, symbols, tests=True, env=source.env).items():
+    for path, nums in grep(root, symbols, tests=True, env=source.env, head=source.head).items():
         text = source.text(path)
         if text is None or only_foreign_calls(text, nums, symbols, anchors(page)):
             continue
@@ -206,9 +209,10 @@ def fixtures_of(test_path, text, source):
     return out
 
 
-def users_of(page, root, on_journey, env=None):
+def users_of(page, root, on_journey, source):
     """Code outside the journey that uses one of the page's symbols: path → first line."""
-    return {path: nums[0] for path, nums in sorted(grep(root, page.get("symbols", []), tests=False, env=env).items())
+    return {path: nums[0] for path, nums in sorted(grep(root, page.get("symbols", []), tests=False, env=source.env,
+                                                        head=source.head).items())
             if path not in on_journey}
 
 
@@ -249,7 +253,7 @@ def per_page(all_pages, root, source, on_journey):
     other: {page id: {"tests", "users", "elsewhere": {path: the page it is on}}}. A test the book names on a page
     stays on that page; the rest go to the closest page that found them (see owner)."""
     found = {p["id"]: {"tests": tests_for(p, root, source),
-                       "users": users_of(p, root, on_journey, source.env) if p.get("symbols") else None,
+                       "users": users_of(p, root, on_journey, source) if p.get("symbols") else None,
                        "elsewhere": {}} for p in all_pages}
     named = [(Span.parse(t["at"]), p["id"]) for p in all_pages for t in p.get("tests", []) if Span.parse(t["at"])]
     homes = {}
@@ -308,7 +312,7 @@ TRIVIAL = re.compile(r"^\s*(import\b.*|from\s+\S+\s+import\b.*|package\s.*|using
 
 def unshown(book, facts, source):
     """Changed lines in read-tier files that no page shows and no group explains: {path: [[from, to], ...]}."""
-    spans = shown_spans(book)
+    spans = shown_spans(book) + group_spans(book)
     grouped = [g.get("match", []) for g in book.get("groups", [])]
     out = {}
     for f in facts["files"]:
@@ -341,12 +345,27 @@ RULE_FILES = ["AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "CODING_STANDARDS.md"
 ADR_DIRS = ["docs/adr", "doc/adr", "adr", "docs/decisions", "docs/architecture/decisions"]
 
 
-def written_rules(root, env=None):
+def written_rules(root, source):
     """The repo's written rules for code, as paths: for the cover, when no tool checked them."""
-    tracked = set(git_lines(root, "ls-files", env=env))
+    listing = ("ls-tree", "-r", "--name-only", source.head) if source.head else ("ls-files",)
+    tracked = set(git_lines(root, *listing, env=source.env))
     found = sorted(p for p in tracked if p.rsplit("/", 1)[-1] in RULE_FILES and p.count("/") <= 2)
     found += [d + "/" for d in ADR_DIRS if any(p.startswith(d + "/") for p in tracked)]
     return found
+
+
+MAX_USERS = 5
+
+
+def used_by(users):
+    """The users to print: each one while there are few, else one line per folder that holds more than one."""
+    if len(users) <= MAX_USERS:
+        return [f"{path}:{line}" for path, line in users.items()]
+    folders = {}
+    for path, line in users.items():
+        folders.setdefault(path.rsplit("/", 1)[0] + "/" if "/" in path else "", []).append(f"{path}:{line}")
+    return [found[0] if len(found) == 1 else f"{len(found)} files in {folder} ({found[0]}, ...)"
+            for folder, found in sorted(folders.items(), key=lambda kv: -len(kv[1]))]
 
 
 def main(argv=None):
@@ -356,7 +375,7 @@ def main(argv=None):
     book = load(book_dir)
     sys.stdout.reconfigure(encoding="utf-8")
     with gather.snapshot(root, gather.books_folder(book_dir, root)) as env:
-        facts = gather.collect(saved["base"], root, env)
+        facts = gather.collect(saved["base"], root, env, saved.get("head"))
         source = Source(root, saved["base"], facts, env)
         on_journey = {Span.parse(r).path for p in pages(book) for r in code_refs(p) if Span.parse(r)}
         print("layers: " + " → ".join(f"{s.get('id') or s.get('grey') or s.get('gone')} [{layer(s)}"
@@ -373,8 +392,8 @@ def main(argv=None):
             mine = found[page["id"]]
             for t in mine["tests"][:MAX_TESTS * 2]:
                 print(f"  test {t['status']} {t['at']}  {t['name']}")
-            for path, line in mine["users"].items():
-                print(f"  used by {path}:{line}")
+            for line in used_by(mine["users"]):
+                print(f"  used by {line}")
             for path, pid in mine["elsewhere"].items():
                 print(f"  see page {pid}: {path}")
         for path, ranges in unshown(book, facts, source).items():

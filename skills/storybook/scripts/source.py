@@ -57,10 +57,11 @@ def diff_lines(diff, deleted):
 
 
 class Source:
-    """The change set: what changed (facts), the diff per file, and the file text at the base and now."""
+    """The change set: what changed (facts), the diff per file, and the file text at the base and now. Now is the
+    head commit when the facts name one, else the working tree."""
 
     def __init__(self, root, base, facts, env):
-        self.root, self.base, self.env = root, base, env
+        self.root, self.base, self.env, self.head = root, base, env, facts.get("head")
         self.changed = {f["path"]: f for f in facts["files"]}
         self._diffs = {}
 
@@ -68,16 +69,17 @@ class Source:
         if path not in self._diffs:
             f = self.changed[path]
             paths = [f["old_path"], path] if f.get("old_path") else [path]
-            out = git("diff", "-M", "-U100000", "--no-color", self.base, "--", *paths, cwd=self.root, env=self.env)
+            out = git("diff", "-M", "-U100000", "--no-color", self.base, *([self.head] if self.head else []), "--", *paths, cwd=self.root, env=self.env)
             self._diffs[path] = list(diff_lines(out, deleted=f["status"] == "D"))
         return self._diffs[path]
 
     def text(self, path, at_base=False):
         """The file's lines now (or at the base); None when it doesn't exist there."""
-        if not at_base and (self.root / path).is_file():
+        if not at_base and not self.head and (self.root / path).is_file():
             return (self.root / path).read_text(encoding="utf-8", errors="replace").splitlines()
         try:
-            return git("show", f"{self.base}:{path}", cwd=self.root).splitlines()
+            at = self.head if self.head and not at_base else self.base
+            return git("show", f"{at}:{path}", cwd=self.root).splitlines()
         except subprocess.CalledProcessError:
             return None
 

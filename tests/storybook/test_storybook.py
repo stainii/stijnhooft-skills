@@ -442,6 +442,55 @@ class StorybookTest(unittest.TestCase):
         self.assertNotIn("unshown src/app/Extra.java", out)
         self.assertIn(f"unshown {ORDER}", out)
 
+    def test_a_group_can_explain_part_of_a_file(self):
+        self.repo.gather("--base", self.base)
+        self.repo.write_book(book(groups=[{"name": "Tests", "match": ["src/test/**"], "text": "t"},
+                                          {"name": "Magic", "match": [f"{ORDER}:14-16"], "text": "A number for later."}]))
+
+        self.assertNotIn(f"unshown {ORDER}", self.repo.scan().stdout)
+        self.assertBuilds(self.repo.build())
+        self.assertEqual(page_data(self.repo)["extra"]["order"]["unshown"], [])
+
+    def test_a_group_range_past_the_end_of_its_file_stops_the_build(self):
+        r = self.build(book(groups=[{"name": "Magic", "match": ["src/test/**", f"{ORDER}:14-99"], "text": "t"}]))
+
+        self.assertProblem(r, f"group 'Magic': {ORDER} has 17 lines, not 99")
+
+    def test_code_that_names_none_of_the_pages_symbols_is_a_note(self):
+        data = book()
+        data["journey"][0]["code"] = [f"{ORDER}:14-16"]
+
+        r = self.build(data)
+
+        self.assertBuilds(r)
+        self.assertIn(f"note: page order: code {ORDER}:14-16 holds none of the page's symbols (total)", r.stdout)
+
+    def test_a_long_sentence_anywhere_in_the_book_is_a_note(self):
+        data = book()
+        data["journey"][2]["checks"][0]["ask"] = "Your decision: " + " ".join(["word"] * 25) + "?"
+        data["groups"][0]["text"] = " ".join(["word"] * 21) + "."
+
+        r = self.build(data)
+
+        self.assertIn("note: page discount: a sentence of 27 words", r.stdout)
+        self.assertIn("note: cover, news, groups or retell: a sentence of 21 words", r.stdout)
+
+    def test_a_book_without_notes_says_so(self):
+        r = self.build(book())
+
+        self.assertIn("no notes: every sentence has 20 words or fewer", r.stdout)
+
+    def test_scan_groups_many_users_per_folder(self):
+        for i in range(7):
+            self.repo.write(f"src/templates/T{i}.java", f"class T{i} {{ int x = new Order().discount({i}); }}\n")
+
+        self.repo.gather("--base", self.base)
+        self.repo.write_book(book())
+        out = self.repo.scan().stdout
+
+        self.assertIn("used by 7 files in src/templates/ (src/templates/T0.java:1, ...)", out)
+        self.assertIn("used by src/app/Report.java:1", out)
+
     def test_scan_warns_about_code_without_line_numbers(self):
         data = book()
         data["journey"][0]["code"] = [ORDER]
@@ -560,6 +609,61 @@ class GatherTest(unittest.TestCase):
         r = self.repo.run("gather.py", str(self.repo.root / "books/b"), "--base", base)
 
         self.assertIn(f"read: {ORDER} +", r.stdout)
+
+
+class MergedBranchTest(unittest.TestCase):
+    """A ticket whose branch is already merged, and the default branch has moved on: no checkout needed."""
+
+    def setUp(self):
+        self.repo = GitSandbox()
+        self.repo.write(ORDER, ORDER_BASE)
+        self.repo.write(ORDER_TEST, TEST_BASE)
+        self.repo.write("src/app/Report.java", "class Report { int x = new Order().discount(1); }\n")
+        self.repo.commit("base")
+        self.repo.git("checkout", "-q", "-b", "feature")
+        self.repo.write(ORDER, ORDER_NOW)
+        self.repo.write(ORDER_TEST, TEST_NOW)
+        self.repo.commit("discount")
+        self.repo.git("checkout", "-q", "main")
+        self.repo.write("src/app/Later.java", "class Later {}\n")
+        self.repo.commit("main moves on")
+        self.repo.git("merge", "-q", "--no-ff", "-m", "merge feature", "feature")
+        self.merge = self.repo.git("rev-parse", "HEAD")
+        self.repo.write(ORDER, "class Order {}\n")  # later work on main, in the working tree
+        self.repo.write("src/app/After.java", "class After {}\n")
+        self.repo.git("branch", "-q", "-D", "feature")
+
+    def tearDown(self):
+        self.repo.close()
+
+    def test_a_ticket_already_merged_names_the_merge_to_compare(self):
+        r = self.repo.run("gather.py", str(self.repo.root / "books/b"), "--ticket", "--head", self.merge + "^2")
+
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(f"--base {self.merge[:12]}^ --head {self.merge[:12]}", r.stderr)
+
+    def test_the_merge_and_its_first_parent_hold_only_the_branchs_change(self):
+        facts = self.repo.gather("--base", self.merge + "^", "--head", self.merge)
+
+        self.assertEqual(sorted(f["path"] for f in facts["files"]), sorted([ORDER_TEST, ORDER]))
+        self.assertEqual(facts["head"], self.merge)
+
+    def test_gather_prints_the_diff_line_to_read_hunks_with(self):
+        r = self.repo.run("gather.py", str(self.repo.root / "books/b"), "--base", self.merge + "^", "--head", self.merge)
+
+        self.assertIn(f"git diff {self.repo.git('rev-parse', self.merge + '^')[:12]} {self.merge[:12]} -- <path>", r.stdout)
+
+    def test_a_book_at_a_head_shows_the_code_of_that_commit_not_the_working_tree(self):
+        self.repo.gather("--base", self.merge + "^", "--head", self.merge)
+        self.repo.write_book(book())
+
+        r = self.repo.build()
+
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        data = page_data(self.repo)
+        self.assertIn("discount", json.dumps(data["extra"]["discount"]["code"]))
+        self.assertIn("Report.java", json.dumps(data["extra"]["discount"]["users"]))
+        self.assertIn("A big order gets a discount", [t["name"] for t in data["extra"]["discount"]["tests"]])
 
 
 if __name__ == "__main__":
