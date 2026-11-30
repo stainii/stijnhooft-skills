@@ -12,7 +12,7 @@ No tool is required. Storybook works with zero findings files.
 
 ## Where
 
-Every `*.findings.json` file in the book's folder, `.claude/session-guides/<name>/`. One file per
+Every `*.findings.json` file in the book's folder, `.claude/storybooks/<name>/`. One file per
 tool, named after the tool: `code-review.findings.json`, `clones.findings.json`.
 
 ## Format

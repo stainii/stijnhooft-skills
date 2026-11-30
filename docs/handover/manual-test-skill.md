@@ -1,7 +1,7 @@
 # Handover: a skill that runs manual tests
 
 For a new session that starts this skill from scratch. Written 2026-11-28, from the session that
-designed **storybook** (v2 of [session-guide](../../skills/session-guide/README.md)).
+designed **storybook** (v2 of the now-removed session-guide skill).
 
 ## Why this skill
 
@@ -27,7 +27,7 @@ phone", with no book involved.
 
 ## The handover format (a proposal, decide it in the new session)
 
-Storybook writes one file per book, for example `.claude/session-guides/<name>/scenarios.json`:
+Storybook writes one file per book, for example `.claude/storybooks/<name>/scenarios.json`:
 
 ```json
 [
