@@ -27,7 +27,8 @@ interface Book {
   journey?: (Page | Grey | Gone)[]; // the main journey in order: Given, When, Then ... back to what the user sees
   branches?: Branch[];
   lines?: Line[];                // the journeys of a change that holds more than one, each a line on the metro map
-  groups?: { name: string; match: string[]; text: Text }[]; // "Behind the scenes": files no page shows (globs, ** ok)
+  groups?: { name: string; match: string[]; text: Text }[]; // "Behind the scenes": files no page shows (globs, ** ok),
+                                 // or a Ref for part of a file: "src/Big.kt:77-123"
   retell: Text;                  // the last page: four sentences or fewer; with lines, two per line
 }
 
@@ -65,8 +66,8 @@ interface Page {
   checks?: Check[];              // review points, on the page where they arise
 }
 
-// A piece of code with what it does, in one sentence: the line that ties the page's words to these lines.
-// "Counts the round from the closure date, not the firing date." Not what the code is: what it does for the page.
+// A piece of code with what it does, in one sentence: why these lines are on this page, not what they contain.
+// "Shows that the round counts from the closure date, not the firing date." Not "Takes closedOn and firedOn".
 interface Code { at: Ref; does: Text }
 
 interface Grey { grey: string; at: Ref; layer?: string } // a layer the journey passes, unchanged: on the map, no page

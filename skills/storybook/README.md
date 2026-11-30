@@ -54,7 +54,7 @@ Run the skill yourself at the end of a session, before you close the conversatio
 | Command | What it does |
 |---|---|
 | `/storybook session` | A book about what changed in this session |
-| `/storybook ticket` | A book about the whole branch. If your branch builds on another feature branch, the skill asks which branch to compare with |
+| `/storybook ticket` | A book about the whole branch. If your branch builds on another feature branch, the skill asks which branch to compare with. A branch that is already merged works too, without a checkout |
 
 The skill writes the books to `.claude/storybooks/` in your repo: `<name>.html` is the book, and the
 folder `<name>/` holds the data behind it. The skill checks that git ignores this folder. It asks
