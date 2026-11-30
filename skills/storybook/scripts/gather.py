@@ -227,6 +227,15 @@ def collect(base, root, env, head=None):
     return {"base": base, "head": head, "files": files, "totals": totals, "groups": suggested_groups(files)}
 
 
+def hunks(facts, root, env):
+    """Each read file's changed lines as ranges ("changed"), from the diff: the line numbers a page can point at."""
+    from source import Source, ranges  # source.py builds on this module
+    source = Source(root, facts["base"], facts, env)
+    for f in facts["files"]:
+        if f["tier"] == "read":
+            f["changed"] = ranges(source.changed_lines(f["path"], trivial=True))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("book_dir")
@@ -253,6 +262,7 @@ def main(argv=None):
     args.base = rev(args.base, root)
     with snapshot(root, books_folder(out, root)) as env:
         facts = collect(args.base, root, env, head)
+        hunks(facts, root, env)
     facts["against"] = against
     if against:
         facts["otherWork"] = other_work(args.base, against, root, head or "HEAD")
@@ -286,7 +296,9 @@ def summary(facts, path):
     if facts.get("groups"):
         lines.append("suggested groups: " + json.dumps(facts["groups"]))
     lines.append(f"hunks of a file: git diff {base} {tip} -- <path>".replace("  ", " "))
-    lines += [f"read: {f['path']} +{f['add']} -{f['del']}" for f in files if f["tier"] == "read"]
+    lines += [f"read: {f['path']} +{f['add']} -{f['del']}"
+              + (" · changed " + ", ".join(f"{a}-{b}" for a, b in f["changed"]) if f.get("changed") else "")
+              for f in files if f["tier"] == "read"]
     return "\n".join(lines)
 
 if __name__ == "__main__":

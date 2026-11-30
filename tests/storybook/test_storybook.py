@@ -160,6 +160,20 @@ class StorybookTest(unittest.TestCase):
 
         self.assertProblem(r, "src/app/Coupon.java: changed, but no page shows it and no group explains it")
 
+    def test_page_code_in_a_changed_file_that_holds_none_of_its_changed_lines_stops_the_build(self):
+        data = book()
+        data["journey"][0]["code"] = [f"{ORDER}:1-4"]  # only the package and a changed import: a guessed range
+
+        r = self.build(data)
+
+        self.assertProblem(r, f"page order: {ORDER}:1-4 contains no changed line: its change is at 7-15")
+
+    def test_page_code_may_show_unchanged_context_beside_a_change(self):
+        data = book()
+        data["journey"][0]["code"] = [f"{ORDER}:1-4", f"{ORDER}:6-8"]
+
+        self.assertBuilds(self.build(data))
+
     def test_a_test_nobody_committed_yet_is_found(self):
         self.repo.write("src/test/app/NewTest.java", "class NewTest {\n    void discountIsTen() {\n"
                                                       "        assertEquals(10, new Order().discount(200));\n    }\n}\n")
@@ -588,6 +602,30 @@ class StorybookTest(unittest.TestCase):
         self.assertIsNone(renames([["+", "    assertEquals(0, x);", 5]]))
         self.assertIsNone(renames([["-", "a(b);", 5], ["-", "c(d);", 5], ["+", "a(e);", 5]]))
 
+    def test_scan_starts_with_the_count_of_changed_code_no_page_shows(self):
+        self.repo.gather("--base", self.base)
+        self.repo.write_book(book())
+
+        out = self.repo.scan().stdout.splitlines()
+
+        self.assertEqual(out[:2], ["1 changed range no page shows and no group explains: read each one",
+                                   f"unshown {ORDER}: 14-15"])
+
+    def test_a_symbol_that_much_unchanged_code_uses_is_too_generic_to_search_by(self):
+        uses = [f"src/app/Use{i}.java" for i in range(11)]
+        for i, path in enumerate(uses):
+            self.repo.write(path, f"class Use{i} {{ int x = new Order().total(1); }}\n")
+        self.repo.git("add", *uses)
+        self.repo.git("commit", "-q", "-m", "uses")
+        self.repo.gather("--base", self.repo.git("rev-parse", "HEAD"))
+        self.repo.write_book(book())
+
+        out = self.repo.scan().stdout
+
+        self.assertIn("symbol 'total' is too generic: 11 lines outside the change use it", out)
+        self.assertNotIn("used by src/app/Use", out)
+        self.assertIn("used by src/app/Report.java:1", out)  # found by discount, which is narrow enough
+
     def test_scan_prints_the_tests_and_users_per_page(self):
         self.repo.gather("--base", self.base)
         self.repo.write_book(book())
@@ -626,6 +664,7 @@ class GatherTest(unittest.TestCase):
         r = self.repo.run("gather.py", str(self.repo.root / "books/b"), "--base", base)
 
         self.assertIn(f"read: {ORDER} +", r.stdout)
+        self.assertRegex(r.stdout, rf"read: {ORDER} \+\d+ -\d+ · changed 3-\d+")
 
 
 class MergedBranchTest(unittest.TestCase):
