@@ -1,6 +1,8 @@
 # storybook
 
-A skill for [Claude Code](https://claude.com/claude-code). It turns the code that an agent changed
+*The developer sits next to you, and explains what they did.*
+
+A skill for AI agents. It turns the code that an agent changed
 into a picture book, so you can review it and take ownership of it.
 
 The diff shows *what* changed. It does not show *why*, which other options there were, or how the
@@ -11,6 +13,11 @@ what the user sees.
 ## What you get
 
 One web page per session or branch, which you read page by page:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/screenshots/storybook-cover-dark.png">
+  <img alt="The cover of a storybook: the answer, the counts of review points, and the journey map" src="../../docs/screenshots/storybook-cover-light.png">
+</picture>
 
 - **The cover**: the change in one sentence, the journey drawn as a metro map, and the problem
   as a before and a now picture.
@@ -38,6 +45,41 @@ each page you can open:
   can break something far away.
 - **Not shown on any page**: changed code the story does not explain. Read it yourself.
 
+<table>
+<tr><td width="30%"><b>Show me the code</b><br>The changed lines, each piece with why it is on this page.</td><td>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/screenshots/storybook-fold-code-dark.png">
+  <img alt="Show me the code" src="../../docs/screenshots/storybook-fold-code-light.png">
+</picture>
+
+</td></tr>
+<tr><td width="30%"><b>How is it tested</b><br>The tests that cover this page: new, changed and existing, and what has no test.</td><td>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/screenshots/storybook-fold-tests-dark.png">
+  <img alt="How is it tested" src="../../docs/screenshots/storybook-fold-tests-light.png">
+</picture>
+
+</td></tr>
+<tr><td width="30%"><b>Why like this?</b><br>Each decision, its proof, and the alternatives that lost.</td><td>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/screenshots/storybook-fold-why-dark.png">
+  <img alt="Why like this?" src="../../docs/screenshots/storybook-fold-why-light.png">
+</picture>
+
+</td></tr>
+<tr><td width="30%"><b>Who else uses this</b><br>Other code that uses the same names: where a change can break something far away.</td><td>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/screenshots/storybook-fold-users-dark.png">
+  <img alt="Who else uses this" src="../../docs/screenshots/storybook-fold-users-light.png">
+</picture>
+
+</td></tr>
+</table>
+
 **The journey map** at the top has one lane per layer (such as the app, the API, the database), in
 the order the journey meets them. Each stop shows what the change did to it: new, changed,
 unchanged (dashed) or removed (struck through). The page you read is in focus, and the rest fades.
@@ -46,6 +88,11 @@ Other paths hang below the map.
 **Review points** sit on the page where they arise. Each one asks for your decision. You tick
 *holds* or *needs work*; the map and the last page show what is still open. The heart of the change
 has a ❤, and the cover jumps there.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../docs/screenshots/storybook-end-dark.png">
+  <img alt="The end page of a storybook: the retelling, and every review point along the journey" src="../../docs/screenshots/storybook-end-light.png">
+</picture>
 
 ## How to use
 

@@ -1,7 +1,7 @@
 # Handover: a skill that finds copies a change left behind
 
 For a new session that starts this skill from scratch. Written 2026-11-28, from the session that
-designed **storybook** (v2 of [session-guide](../../skills/session-guide/README.md)).
+designed **storybook** (v2 of the now-removed session-guide skill).
 
 ## Why this skill
 
@@ -29,7 +29,7 @@ The script finds; it does not judge.
 
 ## How (decided: scripted, no new dependency)
 
-Write it in **Python, with only the standard library**, like session-guide's scripts. No Node, no
+Write it in **Python, with only the standard library**, like storybook's scripts. No Node, no
 Java, no server.
 
 Duplicate finders such as Sonar, PMD CPD and jscpd work on **tokens**, as far as we know: drop
