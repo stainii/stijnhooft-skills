@@ -144,6 +144,8 @@ def main(argv):
     if len(argv) != 2:
         print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
         return 2
+    # The problems name sections by their emoji; a Windows console writes cp1252 and cannot.
+    sys.stdout.reconfigure(encoding="utf-8")
     text = Path(argv[1]).read_text(encoding="utf-8")
     problems = check(text)
     for p in problems:
