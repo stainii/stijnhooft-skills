@@ -29,7 +29,9 @@ A description with these sections. A section with nothing to say is left out.
 
 The diagrams are [Mermaid](https://mermaid.js.org/), which GitHub and GitLab both render.
 
-Every count and every "no behaviour change" is checked in the code first. Caveats and open worries
+Before the agent publishes, a small script checks the shape of the description: the sections, a
+reason for every difference, and the diagrams. Every count and every "no behaviour change" is
+checked in the code first. Caveats and open worries
 do not go in the description: the agent tells them to you, and you decide.
 
 ## How to use

@@ -96,7 +96,12 @@ the title and the description, and ask first.
 1. Find the host: `git remote get-url origin`. GitHub uses `gh`, GitLab uses `glab`. For a
    self-hosted GitLab, pass `-R <host>/<group>/<project>` or set `GITLAB_HOST`.
 2. Write the description to a temporary file. Never pass multi-line text inline.
-3. Create or update:
+3. Check it: run `scripts/check.py <file>` from this skill's folder, with the first interpreter
+   that works: `python3`, then `python`, then `py -3`. It checks the shape: the sections and
+   their order, a reason for each "yes", the length of 🎯 and 🤔, and each diagram's brackets.
+   Fix each problem it prints, and run it again until it prints `ok`. It does not check that a
+   claim is true: that stays your work.
+4. Create or update:
 
    | | GitHub | GitLab |
    |---|---|---|
@@ -105,9 +110,9 @@ the title and the description, and ask first.
 
    Push the branch first. On GitLab, `git push -o merge_request.create` also creates the MR, but
    push options take no multi-line text: update the description after.
-4. **Read it back**: the host can drop or cut the text without an error.
+5. **Read it back**: the host can drop or cut the text without an error.
    - GitHub: `gh pr view <nr> --json body -q .body`
    - GitLab: `glab api projects/<group>%2F<project>/merge_requests/<nr>`, then take `description`.
 
    Compare it with the file, ignoring trailing whitespace.
-5. Give the user the link. Tell them to check in the browser that the mermaid diagrams render.
+6. Give the user the link. Tell them to check in the browser that the mermaid diagrams render.

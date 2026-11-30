@@ -164,6 +164,11 @@ from the main folder of the repo:
 
 ```bash
 python3 -m unittest discover -s tests/storybook
+python3 -m unittest discover -s tests/review-brief
+python3 -m unittest discover -s tests/repo
 ```
+
+`tests/repo` checks the repo itself: each skill's name and description, and that every link and
+picture in the docs exists. Its Mermaid test needs Playwright, and skips without it.
 
 To add a skill, make a new folder in `skills/` and add a row to the table above.
