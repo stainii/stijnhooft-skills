@@ -48,7 +48,8 @@ files. Ask the user "Compare with `<default branch>`?" in one line. If it also s
 name the other branches and ask which to compare with. Then run `gather.py` again with the answer.
 
 Read code as **hunks, never the whole diff**: one read-tier file at a time, with the `git diff`
-line that `gather.py` printed. A skim or skip file needs its path, not its lines.
+line that `gather.py` printed. Each `read:` line names the file's changed lines (`changed 12-30, 88-95`):
+read every one of them. A skim or skip file needs its path, not its lines.
 
 Then the why: the ask, every decision, the dead ends, the user's corrections. No conversation to
 draw from (a `ticket` whose sessions you did not see): take the why from the ticket, the ADRs and
@@ -118,13 +119,21 @@ English and leave `lang` out. Then write `book.json` with your file-write tool, 
 - **News** (new or renamed things), **groups** (files, or `path:from-to` parts of a file, that no
   page shows, and what they do), and the **retell**.
 
+Never write a line range you did not take from the diff or from reading that file. A guessed range
+is a bug: `build.py` stops when a page's code in a changed file holds none of its changed lines.
+
 Done when every decision from the conversation has a "Why like this?", every agent default has
-a review point, and every piece of code says what it does.
+a review point, every piece of code says what it does, and every range comes from the diff or the file.
 
 ## 5. Scan
 
-Run `scan.py .claude/storybooks/<name>`. It prints the lane of each stop, guessed or set. Per page, it lists the tests that use the page's symbols
-(new, changed, existing), the other code that uses them, and the changed code no page shows.
+Run `scan.py .claude/storybooks/<name>`. It prints first the changed code no page shows: a count, then
+each range. Then the lane of each stop, guessed or set. Per page, it lists the tests that use the page's
+symbols (new, changed, existing) and the other code that uses them. Read the whole output, never a
+truncated one (`head`): the "unshown" ranges are the part you must not miss.
+
+- A symbol that too much unchanged code uses ("submit") is left out of the search, with a warning.
+  Narrow it to a longer or qualified name the change owns.
 
 - Give the tests that matter a line in `tests`: what each one proves. The others are listed by
   name without your help.
@@ -147,7 +156,8 @@ When `*.findings.json` files sit in the book's folder, read [FINDINGS.md](FINDIN
 Run `build.py .claude/storybooks/<name>`. It prints `ok <path>`, or one problem per line: a changed
 file no page shows and no group explains, a reference past the end of its file, a "Why" with no
 proof and no claim mark, a review point without its decision, a retell longer than four
-sentences. Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
+sentences, page code in a changed file that holds none of its changed lines (the problem names where the
+change is). Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
 a sentence over 20 words, code that names none of its page's symbols (probably the wrong lines), or
 a file a page shows whose changed lines are mostly on no page and in no group (probably a pattern
 shown once: see step 5). Fix it when the page reads better for it.

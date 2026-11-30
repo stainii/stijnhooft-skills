@@ -2,7 +2,7 @@
 import json
 import re
 
-from source import Span
+from source import Span, ranges
 
 REQUIRED = ["title", "why", "cover", "retell"]
 LANGS = {"en", "nl"}  # the languages template.html has its own words in
@@ -204,6 +204,7 @@ def problems(book, facts, source):
             if not _place(ref, f"{where} code", source, out) and not _names(ref, p.get("symbols"), source):
                 notes.append(f"{where}: code {ref} holds none of the page's symbols ({', '.join(p['symbols'])}): "
                              "check the lines")
+        _misses_change(p, where, source, out)
         for t in p.get("tests", []):
             _place(t.get("at"), f"{where} test", source, out)
         for c in p.get("checks", []):
@@ -309,6 +310,22 @@ def _place(ref, where, source, out):
     if problem:
         out.append(f"{where}: {problem}")
     return bool(problem)
+
+
+def _misses_change(page, where, source, out):
+    """A page that shows a changed file must show some of its change: code that holds only unchanged lines (or only
+    changed imports) there is a guessed range. Unchanged context is fine beside a piece that holds a change."""
+    spans = {}
+    for ref in page.get("code", []):
+        span = Span.parse(ref)
+        if span and span.path in source.changed and source.changed[span.path]["status"] != "D":
+            spans.setdefault(span.path, []).append(span)
+    for path, found in spans.items():
+        changed = source.changed_lines(path)
+        if changed and not any(s.start <= n <= s.end for s in found for n in changed):
+            at = ", ".join(f"{s.start}-{s.end}" for s in found)
+            where_changed = ", ".join(f"{a}-{b}" for a, b in ranges(changed))
+            out.append(f"{where}: {path}:{at} contains no changed line: its change is at {where_changed}")
 
 
 def _names(ref, symbols, source):

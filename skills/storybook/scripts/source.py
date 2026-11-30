@@ -29,6 +29,19 @@ class Span:
 
 
 HUNK_HEADER = re.compile(r"@@ -(\d+)(?:,\d+)? \+(\d+)")
+# Lines that say nothing on their own: imports, blank lines, lone brackets.
+TRIVIAL = re.compile(r"^\s*(import\b.*|from\s+\S+\s+import\b.*|package\s.*|using\s.*|#include.*|[{}()\[\];,]*)\s*$")
+
+
+def ranges(nums, gap=3):
+    """Line numbers as [[from, to], ...]: numbers at most gap apart share a range."""
+    out = []
+    for n in sorted(nums):
+        if out and n - out[-1][1] <= gap:
+            out[-1][1] = n
+        else:
+            out.append([n, n])
+    return out
 
 
 def diff_lines(diff, deleted):
@@ -72,6 +85,12 @@ class Source:
             out = git("diff", "-M", "-U100000", "--no-color", self.base, *([self.head] if self.head else []), "--", *paths, cwd=self.root, env=self.env)
             self._diffs[path] = list(diff_lines(out, deleted=f["status"] == "D"))
         return self._diffs[path]
+
+    def changed_lines(self, path, trivial=False):
+        """The positions of a file's changed lines; imports, blank lines and lone brackets only with trivial."""
+        if path not in self.changed:
+            return set()
+        return {pos for mark, text, pos in self.diff(path) if mark != " " and (trivial or not TRIVIAL.match(text))}
 
     def text(self, path, at_base=False):
         """The file's lines now (or at the base); None when it doesn't exist there."""

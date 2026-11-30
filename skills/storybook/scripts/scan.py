@@ -3,8 +3,8 @@
 the changed code no page shows. build.py uses the same functions.
 
 usage: scan.py <book-dir>
-Prints, per page, the candidate tests (new ones first) and the other users, so you can pick the tests worth a
-line in book.json, and then the changed code that no page shows yet.
+Prints first the changed code that no page shows yet, then, per page, the candidate tests (new ones first) and the
+other users, so you can pick the tests worth a line in book.json.
 """
 import json
 import re
@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gather  # noqa: E402
 from book import code_refs, group_spans, layer, load, matches, pages  # noqa: E402
-from source import Source, Span  # noqa: E402
+from source import Source, Span, ranges  # noqa: E402
 
 PROSE = re.compile(r"\.(md|adoc|rst|txt)$")
 # Files nobody on the team wrote: a symbol they happen to contain (a glyph name in a font) is no use of it.
@@ -43,22 +43,44 @@ def git_lines(root, *args, env=None):
 def grep(root, symbols, tests, env=None, head=None):
     """{path: [line numbers]} of the tracked files (tests, or the rest) that use one of the symbols as a word in
     code: not in a comment, nor (outside tests) in a string. With a head, the files as they are in that commit."""
+    hits = {}
+    for path, num, _ in _uses(root, symbols, tests, env, head):
+        hits.setdefault(path, []).append(num)
+    return hits
+
+
+def _uses(root, symbols, tests, env, head):
+    """(path, line number, the symbols the line uses) per line that grep finds."""
     if not symbols:
-        return {}
+        return
     args = ["grep", "-n", "-w", "-F", "-I"]
     for s in symbols:
         args += ["-e", s]
     args += [head] if head else []
     word = re.compile(r"(?<![\w$])(?:" + "|".join(map(re.escape, symbols)) + r")(?![\w$])")
-    hits = {}
     for line in git_lines(root, *args, env=env):
         if head:
             line = line[len(head) + 1:]  # "<head>:path:line:text"
         path, num, text = line.split(":", 2)
-        if bool(gather.TEST.search(path)) == tests and not PROSE.search(path) and not VENDORED.search(path) \
-                and word.search(code_only(path, text, strings=not tests)):
-            hits.setdefault(path, []).append(int(num))
-    return hits
+        if bool(gather.TEST.search(path)) == tests and not PROSE.search(path) and not VENDORED.search(path):
+            used = set(word.findall(code_only(path, text, strings=not tests)))
+            if used:
+                yield path, int(num), used
+
+
+# A symbol that more lines outside the change use than this is too generic to find a page's tests and users by
+# ("submit"): its hits would bury the rest of the scan.
+MAX_HITS = 10
+
+
+def generic(symbols, root, source):
+    """{symbol: lines of unchanged code that use it} for each of the symbols that is too generic to search by."""
+    counts = {}
+    for path, _, used in _uses(root, symbols, False, source.env, source.head):
+        if path not in source.changed:
+            for s in used:
+                counts[s] = counts.get(s, 0) + 1
+    return {s: n for s, n in counts.items() if n > MAX_HITS}
 
 
 # Comments per language family, by file extension. Files of other kinds are searched as they are.
@@ -140,11 +162,11 @@ def added_lines(source, path):
     return {pos for mark, _, pos in source.diff(path) if mark == "+"}
 
 
-def tests_for(page, root, source):
-    """The tests that mention one of the page's symbols, and the fixtures they read that the change adds or changes:
-    new ones first, then changed, then existing."""
+def tests_for(page, root, source, symbols=None):
+    """The tests that mention one of the page's symbols (or of the symbols given), and the fixtures they read that
+    the change adds or changes: new ones first, then changed, then existing."""
     found = []
-    symbols = page.get("symbols", [])
+    symbols = page.get("symbols", []) if symbols is None else symbols
     for path, nums in grep(root, symbols, tests=True, env=source.env, head=source.head).items():
         text = source.text(path)
         if text is None or only_foreign_calls(text, nums, symbols, anchors(page)):
@@ -209,9 +231,9 @@ def fixtures_of(test_path, text, source):
     return out
 
 
-def users_of(page, root, on_journey, source):
-    """Code outside the journey that uses one of the page's symbols: path → first line."""
-    return {path: nums[0] for path, nums in sorted(grep(root, page.get("symbols", []), tests=False, env=source.env,
+def users_of(symbols, root, on_journey, source):
+    """Code outside the journey that uses one of the symbols: path → first line."""
+    return {path: nums[0] for path, nums in sorted(grep(root, symbols, tests=False, env=source.env,
                                                         head=source.head).items())
             if path not in on_journey}
 
@@ -250,11 +272,17 @@ def owner(path, candidates):
 
 def per_page(all_pages, root, source, on_journey):
     """Each page's tests and users, each on one page only, so two pages that share a symbol do not repeat each
-    other: {page id: {"tests", "users", "elsewhere": {path: the page it is on}}}. A test the book names on a page
-    stays on that page; the rest go to the closest page that found them (see owner)."""
-    found = {p["id"]: {"tests": tests_for(p, root, source),
-                       "users": users_of(p, root, on_journey, source) if p.get("symbols") else None,
-                       "elsewhere": {}} for p in all_pages}
+    other: {page id: {"tests", "users", "elsewhere": {path: the page it is on}, "generic": {symbol: lines}}}. A
+    symbol too generic to search by is left out (see MAX_HITS). A test the book names on a page stays on that page;
+    the rest go to the closest page that found them (see owner)."""
+    found = {}
+    for p in all_pages:
+        symbols = p.get("symbols", [])
+        wide = generic(symbols, root, source)
+        narrow = [s for s in symbols if s not in wide]
+        found[p["id"]] = {"tests": tests_for(p, root, source, narrow),
+                          "users": users_of(narrow, root, on_journey, source) if symbols else None,
+                          "elsewhere": {}, "generic": wide}
     named = [(Span.parse(t["at"]), p["id"]) for p in all_pages for t in p.get("tests", []) if Span.parse(t["at"])]
     homes = {}
     for kind, files in (("tests", _test_files), ("users", lambda users: list(users or {}))):
@@ -306,10 +334,6 @@ def shown_spans(book):
     return spans
 
 
-# Lines that say nothing on their own: imports, blank lines, lone brackets.
-TRIVIAL = re.compile(r"^\s*(import\b.*|from\s+\S+\s+import\b.*|package\s.*|using\s.*|#include.*|[{}()\[\];,]*)\s*$")
-
-
 def _hidden(book, facts, source):
     """Per read-tier file that no group explains: (its changed lines that no page shows and no group explains, the
     number of its changed lines). Imports, blank lines and lone brackets do not count."""
@@ -321,7 +345,7 @@ def _hidden(book, facts, source):
             continue
         path = f["path"]
         covered = [s for s in spans if s.path == path]
-        changed = {pos for mark, text, pos in source.diff(path) if mark != " " and not TRIVIAL.match(text)}
+        changed = source.changed_lines(path)
         out[path] = (sorted(n for n in changed if not any(s.start <= n <= s.end for s in covered)), len(changed))
     return out
 
@@ -330,14 +354,8 @@ def unshown(book, facts, source):
     """Changed lines in read-tier files that no page shows and no group explains: {path: [[from, to], ...]}."""
     out = {}
     for path, (lines, _) in _hidden(book, facts, source).items():
-        ranges = []
-        for n in lines:
-            if ranges and n - ranges[-1][1] <= 3:
-                ranges[-1][1] = n
-            else:
-                ranges.append([n, n])
-        if ranges:
-            out[path] = ranges
+        if lines:
+            out[path] = ranges(lines)
     return out
 
 
@@ -399,6 +417,12 @@ def main(argv=None):
         facts = gather.collect(saved["base"], root, env, saved.get("head"))
         source = Source(root, saved["base"], facts, env)
         on_journey = {Span.parse(r).path for p in pages(book) for r in code_refs(p) if Span.parse(r)}
+        hidden = unshown(book, facts, source)
+        count = sum(len(r) for r in hidden.values())
+        print(f"{count} changed range{'' if count == 1 else 's'} no page shows and no group explains"
+              + (": read each one" if count else ""))
+        for path, found_ranges in hidden.items():
+            print(f"unshown {path}: " + ", ".join(f"{a}-{b}" for a, b in found_ranges))
         print("layers: " + " → ".join(f"{s.get('id') or s.get('grey') or s.get('gone')} [{layer(s)}"
                                        f"{'' if s.get('layer') else ', guessed'}]" for s in book.get("journey", [])))
         found = per_page(pages(book), root, source, on_journey)
@@ -411,14 +435,15 @@ def main(argv=None):
                 print("  (no symbols: add the names in this page's code to find its tests and other users)")
                 continue
             mine = found[page["id"]]
+            for sym, n in mine["generic"].items():
+                print(f"  symbol {sym!r} is too generic: {n} lines outside the change use it. Narrow it, as a "
+                      "longer or qualified name, to find its tests and users")
             for t in mine["tests"][:MAX_TESTS * 2]:
                 print(f"  test {t['status']} {t['at']}  {t['name']}")
             for line in used_by(mine["users"]):
                 print(f"  used by {line}")
             for path, pid in mine["elsewhere"].items():
                 print(f"  see page {pid}: {path}")
-        for path, ranges in unshown(book, facts, source).items():
-            print(f"unshown {path}: " + ", ".join(f"{a}-{b}" for a, b in ranges))
     return 0
 
 
