@@ -20,8 +20,12 @@ scripts do the mechanical work, so spend your tokens on the journey and the why:
   changed code no page shows yet.
 - `scripts/build.py` checks `book.json` against the code and renders the book.
 
-Run them with `python3`, from the repo root, by their path in this skill's folder. On Windows,
-`python3` can point to the Microsoft Store stub: use `py -3` there.
+Run them from the repo root, by their path in this skill's folder, with the first interpreter that
+works: `python3`, then `python`, then `py -3` (on Windows, `python3` can be the Microsoft Store stub,
+and Git Bash may have only `python`).
+
+The book's folder sits inside the repo by default. When it must live elsewhere, pass
+`--repo <path>` to each script.
 
 ## 1. Pick the scope
 
@@ -41,7 +45,8 @@ write before going on.
 ## 2. Gather
 
 Run `gather.py .claude/storybooks/<name> <--base <sha> | --ticket | --against <branch>>`. It writes
-`facts.json` and prints the base, the totals, suggested groups, and the files to read.
+`facts.json` and prints the base, the totals, suggested groups, and the files to read. `facts.json`
+also keeps the commit HEAD was on: every line range in the book is true for that commit.
 
 With `--ticket` the base is a guess, so the summary says **UNCONFIRMED BASE** and holds back the
 files. Ask the user "Compare with `<default branch>`?" in one line. If it also says **CHECK BASE**,
@@ -114,6 +119,8 @@ English and leave `lang` out. Then write `book.json` with your file-write tool, 
 - **Review points**, on the page where they arise: every *agent default* (a decision you took
   without the user), one-way door, doc/code mismatch, race, unproven assumption, and shortcut. A
   point you checked and found sound stays, with `"sev": "ok"`.
+- `meta`: leave it out, and the book shows the commit from `facts.json`. Write it only to name
+  more, such as an ADR: `"ADR-0022 · d7964ca"`.
 - The **cover**: the problem as the user saw it, the change in one sentence (`answer`), and the
   user's example as a before and a now picture.
 - **News** (new or renamed things), **groups** (files, or `path:from-to` parts of a file, that no
@@ -153,14 +160,17 @@ each part of the code no page shows.
 
 When `*.findings.json` files sit in the book's folder, read [FINDINGS.md](FINDINGS.md).
 
-Run `build.py .claude/storybooks/<name>`. It prints `ok <path>`, or one problem per line: a changed
+Run `build.py .claude/storybooks/<name>`. A first line `warning: book built against <sha>, head is now
+<sha>` means a commit landed since `gather.py` ran: a rename or moved code makes the line ranges
+wrong without a problem to show it. Run `gather.py` again and check every page's code. Then it prints `ok <path>`, or one problem per line: a changed
 file no page shows and no group explains, a reference past the end of its file, a "Why" with no
 proof and no claim mark, a review point without its decision, a retell longer than four
 sentences, page code in a changed file that holds none of its changed lines (the problem names where the
 change is). Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
-a sentence over 20 words, code that names none of its page's symbols (probably the wrong lines), or
-a file a page shows whose changed lines are mostly on no page and in no group (probably a pattern
-shown once: see step 5). Fix it when the page reads better for it.
+a page whose code names none of its symbols in any entry (probably the wrong lines: a field or
+setter beside the method that names one is fine), a file a page shows whose changed lines are mostly
+on no page and in no group (probably a pattern shown once: see step 5), and last, each sentence over
+20 words. Fix it when the page reads better for it.
 
 Done when `build.py` prints `ok`.
 

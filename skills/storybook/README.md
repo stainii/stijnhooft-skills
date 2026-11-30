@@ -82,7 +82,7 @@ that shows its code. See [FINDINGS.md](FINDINGS.md). No other tool or skill is n
 ## How to install
 
 You need the [`skills`](https://github.com/vercel-labs/skills) tool, `git`, and `python3`. On
-Windows, use `py -3` if `python3` opens the Microsoft Store.
+Windows, use `python` or `py -3` if `python3` opens the Microsoft Store or is missing (Git Bash).
 
 ```bash
 npx skills add stainii/stijnhooft-skills --skill storybook -g

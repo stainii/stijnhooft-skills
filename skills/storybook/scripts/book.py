@@ -200,10 +200,10 @@ def problems(book, facts, source):
         where = f"page {p.get('id')}"
         if not p.get("code"):
             out.append(f"{where}: no code: name the changed lines this page is about")
-        for ref in p.get("code", []):
-            if not _place(ref, f"{where} code", source, out) and not _names(ref, p.get("symbols"), source):
-                notes.append(f"{where}: code {ref} holds none of the page's symbols ({', '.join(p['symbols'])}): "
-                             "check the lines")
+        placed = [ref for ref in p.get("code", []) if not _place(ref, f"{where} code", source, out)]
+        if placed and not any(_names(ref, p.get("symbols"), source) for ref in placed):
+            notes.append(f"{where}: none of its code holds the page's symbols ({', '.join(p['symbols'])}): "
+                         "check the lines")
         _misses_change(p, where, source, out)
         for t in p.get("tests", []):
             _place(t.get("at"), f"{where} test", source, out)
@@ -267,12 +267,20 @@ def prose(page):
     return out
 
 
+STYLE = ": a sentence of "  # marks a sentence-length note: style, shown after the notes about what the book says
+
+
+def by_weight(notes):
+    """The notes about what the book shows first, the sentence-length notes last: those are many and matter less."""
+    return sorted(notes, key=lambda n: STYLE in n)
+
+
 def _long(texts, where, notes):
     """A note per sentence longer than WRITING.md allows."""
     for text in texts:
         for s in sentences(text if isinstance(text, str) else None):
             if len(s.split()) > LONG_SENTENCE:
-                notes.append(f"{where}: a sentence of {len(s.split())} words: {s.strip()[:60]}...")
+                notes.append(f"{where}{STYLE}{len(s.split())} words: {s.strip()[:60]}...")
 
 
 def _lines(book, all_pages, out):
