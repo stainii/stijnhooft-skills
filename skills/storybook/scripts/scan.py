@@ -2,10 +2,11 @@
 """What a script can find for each page: the tests that mention its symbols, the other code that uses them, and
 the changed code no page shows. build.py uses the same functions.
 
-usage: scan.py <book-dir>
+usage: scan.py <book-dir> [--repo <path>]
 Prints first the changed code that no page shows yet, then, per page, the candidate tests (new ones first) and the
 other users, so you can pick the tests worth a line in book.json.
 """
+import argparse
 import json
 import re
 import subprocess
@@ -408,11 +409,18 @@ def used_by(users):
 
 
 def main(argv=None):
-    book_dir = Path((argv or sys.argv[1:])[0]).resolve()
-    root = Path(gather.git("rev-parse", "--show-toplevel", cwd=book_dir.parent).strip())
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("book_dir")
+    ap.add_argument("--repo", help="the repo the book is about, when the book's folder is not inside it")
+    args = ap.parse_args(argv)
+    book_dir = Path(args.book_dir).resolve()
+    root = gather.repo_root(args.repo, book_dir)
     saved = json.loads((book_dir / "facts.json").read_text(encoding="utf-8"))
     book = load(book_dir)
     sys.stdout.reconfigure(encoding="utf-8")
+    moved = gather.drift(saved, root)
+    if moved:
+        print(f"warning: {moved}")
     with gather.snapshot(root, gather.books_folder(book_dir, root)) as env:
         facts = gather.collect(saved["base"], root, env, saved.get("head"))
         source = Source(root, saved["base"], facts, env)

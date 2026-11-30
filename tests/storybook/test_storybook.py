@@ -1,7 +1,10 @@
 import json
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from helpers import SCRIPTS, GitSandbox
 
@@ -494,7 +497,72 @@ class StorybookTest(unittest.TestCase):
         r = self.build(data)
 
         self.assertBuilds(r)
-        self.assertIn(f"note: page order: code {ORDER}:14-16 holds none of the page's symbols (total)", r.stdout)
+        self.assertIn(f"note: page order: none of its code holds the page's symbols (total)", r.stdout)
+
+    def test_code_without_the_symbols_beside_code_that_holds_one_is_no_note(self):
+        data = book()
+        data["journey"][0]["code"] = [f"{ORDER}:6-8", f"{ORDER}:14-16"]  # a field or setter holds no method name
+        data["journey"][0]["code"] = [{"at": r, "does": "Part of the total."} for r in data["journey"][0]["code"]]
+
+        r = self.build(data)
+
+        self.assertBuilds(r)
+        self.assertNotIn("holds the page's symbols", r.stdout)
+
+    def test_sentence_length_notes_come_after_the_other_notes(self):
+        data = book()
+        data["journey"][0]["title"] = " ".join(["word"] * 25) + "."
+        data["journey"][0]["code"] = [f"{ORDER}:14-16"]
+
+        r = self.build(data)
+
+        notes = [line for line in r.stdout.splitlines() if line.startswith("note:")]
+        self.assertIn("symbols", notes[0])
+        self.assertIn("a sentence of 25 words", notes[-1])
+
+    # --- the book and the repo
+
+    def test_meta_names_the_commit_the_book_was_gathered_at(self):
+        self.assertBuilds(self.build(book()))
+
+        self.assertEqual(page_data(self.repo)["meta"], self.repo.git("rev-parse", "--short=7", "HEAD"))
+
+    def test_meta_written_by_hand_stays(self):
+        self.assertBuilds(self.build(book(meta="ADR-0022")))
+
+        self.assertEqual(page_data(self.repo)["meta"], "ADR-0022")
+
+    def test_a_new_head_after_gather_warns_that_refs_may_have_drifted(self):
+        self.repo.gather("--base", self.base)
+        was = self.repo.git("rev-parse", "HEAD")
+        self.repo.write_book(book())
+        now = self.repo.commit("moved on")
+
+        r = self.repo.build()
+
+        self.assertIn(f"book built against {was[:12]}, head is now {now[:12]}: refs may have drifted", r.stdout)
+
+    def test_the_same_head_gives_no_drift_warning(self):
+        r = self.build(book())
+
+        self.assertNotIn("drifted", r.stdout)
+
+    def test_a_book_outside_the_repo_builds_with_repo(self):
+        with tempfile.TemporaryDirectory() as away:
+            out = str(Path(away) / "b")
+            g = self.repo.run("gather.py", out, "--base", self.base)
+            self.assertEqual(g.returncode, 0, g.stderr)
+            (Path(out) / "book.json").write_text(json.dumps(book()), encoding="utf-8")
+
+            r = subprocess.run([sys.executable, str(SCRIPTS / "build.py"), out, "--repo", str(self.repo.root)],
+                               cwd=away, capture_output=True, text=True, encoding="utf-8")
+            s = subprocess.run([sys.executable, str(SCRIPTS / "scan.py"), out, "--repo", str(self.repo.root)],
+                               cwd=away, capture_output=True, text=True, encoding="utf-8")
+
+            self.assertBuilds(r)
+            self.assertTrue(Path(out + ".html").is_file())
+            self.assertEqual(s.returncode, 0, s.stderr)
+            self.assertIn("== discount", s.stdout)
 
     def test_a_long_sentence_anywhere_in_the_book_is_a_note(self):
         data = book()

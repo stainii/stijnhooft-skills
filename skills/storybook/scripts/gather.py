@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Collect the mechanical facts of a change set into <book-dir>/facts.json.
 
-usage: gather.py <book-dir> (--base <rev> | --ticket | --against <branch>) [--head <rev>]
+usage: gather.py <book-dir> (--base <rev> | --ticket | --against <branch>) [--head <rev>] [--repo <path>]
 """
 import argparse
 import json
@@ -206,6 +206,25 @@ def merging(tip, against, root):
     return None
 
 
+def repo_root(repo, book_dir):
+    """The repo the book is about: --repo when given, else the repo that holds the book's folder."""
+    where = Path(repo).resolve() if repo else Path(book_dir).resolve().parent
+    return Path(git("rev-parse", "--show-toplevel", cwd=where).strip())
+
+
+def drift(saved, root):
+    """A warning when the code moved on since gather.py ran: a new commit puts every ref of the book in doubt. None
+    for a book at a fixed --head, or when nothing moved."""
+    was = saved.get("commit")
+    if saved.get("head") or not was:
+        return None
+    now = rev("HEAD", root)
+    if now == was:
+        return None
+    return (f"book built against {was[:12]}, head is now {now[:12]}: refs may have drifted. Check each page's code, "
+            f"or run gather.py again")
+
+
 def books_folder(book_dir, root):
     """The folder holding every book and its output, relative to the repo: never part of the change."""
     try:
@@ -244,9 +263,10 @@ def main(argv=None):
     scope.add_argument("--ticket", action="store_true", help="the branch since its merge-base with the default branch")
     scope.add_argument("--against", help="the branch since its merge-base with this one: for a branch built on another")
     ap.add_argument("--head", help="the end of the change, when it is not the working tree: a commit, branch or merge")
+    ap.add_argument("--repo", help="the repo the change is in, when it is not the current folder's")
     args = ap.parse_args(argv)
     out = Path(args.book_dir)
-    root = Path(git("rev-parse", "--show-toplevel").strip())
+    root = Path(git("rev-parse", "--show-toplevel", cwd=args.repo or ".").strip())
     head = rev(args.head, root) if args.head else None
     if args.head and not head:
         sys.exit(f"gather.py: --head {args.head}: no such commit")
@@ -264,6 +284,7 @@ def main(argv=None):
         facts = collect(args.base, root, env, head)
         hunks(facts, root, env)
     facts["against"] = against
+    facts["commit"] = head or rev("HEAD", root)  # what the refs are true for: build.py warns when HEAD moves on
     if against:
         facts["otherWork"] = other_work(args.base, against, root, head or "HEAD")
     facts["confirmed"] = not args.ticket

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Check a book against the code and render <book-dir>.html.
 
-usage: build.py <book-dir>
+usage: build.py <book-dir> [--repo <path>]
+--repo names the repo when the book's folder is not inside it.
 Prints "ok <path>" and the WRITING.md guidelines the book breaks (or "no notes"), or one problem per line and exits 1.
 """
+import argparse
 import json
 import re
 import sys
@@ -12,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gather  # noqa: E402
 import scan  # noqa: E402
-from book import code_refs, layer, load, mark, pages, problems  # noqa: E402
+from book import by_weight, code_refs, layer, load, mark, pages, problems  # noqa: E402
 from source import Source, Span  # noqa: E402
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "template.html"
@@ -177,6 +179,8 @@ def build(book_dir, root, saved, env):
     facts = gather.collect(saved["base"], root, env, saved.get("head"))
     source = Source(root, saved["base"], facts, env)
     book = load(book_dir)
+    if saved.get("commit"):
+        book.setdefault("meta", saved["commit"][:7])
     found, notes = problems(book, facts, source)
     if found:
         return found, notes
@@ -190,23 +194,27 @@ def build(book_dir, root, saved, env):
 
 
 def main(argv=None):
-    args = argv if argv is not None else sys.argv[1:]
-    if len(args) != 1:
-        sys.exit(__doc__)
-    book_dir = Path(args[0]).resolve()
-    root = Path(gather.git("rev-parse", "--show-toplevel", cwd=book_dir.parent).strip())
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("book_dir")
+    ap.add_argument("--repo", help="the repo the book is about, when the book's folder is not inside it")
+    args = ap.parse_args(argv)
+    book_dir = Path(args.book_dir).resolve()
+    root = gather.repo_root(args.repo, book_dir)
     saved = json.loads((book_dir / "facts.json").read_text(encoding="utf-8"))
+    sys.stdout.reconfigure(encoding="utf-8")
+    moved = gather.drift(saved, root)
+    if moved:
+        print(f"warning: {moved}")
     with gather.snapshot(root, gather.books_folder(book_dir, root)) as env:
         found, notes = build(book_dir, root, saved, env)
-    sys.stdout.reconfigure(encoding="utf-8")
     if found:
         print("\n".join(found))
         return 1
     print(f"ok {book_dir.with_suffix('.html')}")
-    for n in notes:
+    for n in by_weight(notes):
         print(f"note: {n}")
     if not notes:
-        print("no notes: every sentence has 20 words or fewer, and each page's code names its symbols")
+        print("no notes: every sentence has 20 words or fewer, and each page's code names one of its symbols")
     return 0
 
 
