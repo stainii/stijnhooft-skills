@@ -105,7 +105,8 @@ English and leave `lang` out. Then write `book.json` with your file-write tool, 
   the **contract** this layer hands to the next, the `code` this page is about, and its `symbols`.
 - **What each piece of code does**: give each `code` entry as `{at, does}`. `does` is one sentence
   that ties those lines to the page: "Counts the round from the closure date." The reviewer reads
-  the code after the page, and must see which lines carry out what the page says. Put the lines
+  the code after the page, and must see which lines carry out what the page says. `does` says why
+  these lines are on this page, not what they contain (see WRITING.md). Put the lines
   that do the work first; the page shows changed comments last.
 - **Why like this?**: every decision, also the small ones: the reason, who decided, the rejected
   alternatives, and its proof, or `"claim": true`.
@@ -128,8 +129,13 @@ Run `scan.py .claude/storybooks/<name>`. It prints the lane of each stop, guesse
 - Give the tests that matter a line in `tests`: what each one proves. The others are listed by
   name without your help.
 - A behaviour with no test goes in `untested`, pinned to its review point when it has one.
-- Read each part of the code no page shows. Put it on a page when it belongs to the journey. The
-  rest stays: the book shows it as "not shown on any page", so the reviewer reads it.
+- Read each part of the code no page shows. Put it on a page when it belongs to the journey.
+- A **repeated pattern** (one function per sub-type, one mapping per field) is never left to the
+  "not shown" list: the reviewer then sees one example and wonders where the rest went. Show the
+  piece that carries the decision on the page. Put the rest in a group (`path:from-to`) that
+  names the pattern: "One `toByteArray()` per sub-type, the same shape as on page X". When the
+  copies differ in a way that matters, add a review point instead.
+- The rest stays: the book shows it as "not shown on any page", so the reviewer reads it.
 
 Done when every page has its tests or its gaps, every stop is in the right lane, and you have read
 each part of the code no page shows.
@@ -142,8 +148,9 @@ Run `build.py .claude/storybooks/<name>`. It prints `ok <path>`, or one problem 
 file no page shows and no group explains, a reference past the end of its file, a "Why" with no
 proof and no claim mark, a review point without its decision, a retell longer than four
 sentences. Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
-a sentence over 20 words, or code that names none of its page's symbols (probably the wrong lines).
-Fix it when the page reads better for it.
+a sentence over 20 words, code that names none of its page's symbols (probably the wrong lines), or
+a file a page shows whose changed lines are mostly on no page and in no group (probably a pattern
+shown once: see step 5). Fix it when the page reads better for it.
 
 Done when `build.py` prints `ok`.
 

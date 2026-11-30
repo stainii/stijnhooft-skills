@@ -62,6 +62,18 @@ writes it, also when it is English: do not translate `firing date` when the code
 - The longer reason goes in the folds: "Why like this?", "Show me the code", "How is it tested".
 - Concrete beats general: real dates, real names, real numbers from the tests.
 
+## What a piece of code does
+
+The `does` line of a piece of code says **why these lines are on this page**: what they show
+about the page's point. It does not describe the lines. The reviewer can read the lines; they
+cannot read why you picked them.
+
+- Good: "Shows that `tijdstipLaatsteWijziging` is left out of the hash."
+- Bad: "Takes `beschikbaarVanaf` and `beschikbaarheid`."
+
+When the lines are one example of a pattern, say so: "One of twelve `toByteArray()` functions: the
+others follow the same shape." Then put the others in a group that names the pattern.
+
 ## The cover and the last page
 
 These two pages are where a reader decides to start, and what they remember.
@@ -100,5 +112,5 @@ Every text on every page passes all of these:
   *assumed*.
 - Each review point keeps its condition when it is not proven, states it as a fact when it is,
   and ends on the reviewer's decision.
-- Each piece of code says what it does, in one sentence.
+- Each piece of code says, in one sentence, why it is on its page, not what its lines contain.
 - The cover's answer is one sentence. The retelling has four sentences or fewer.

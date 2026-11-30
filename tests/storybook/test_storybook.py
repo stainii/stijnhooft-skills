@@ -451,6 +451,23 @@ class StorybookTest(unittest.TestCase):
         self.assertBuilds(self.repo.build())
         self.assertEqual(page_data(self.repo)["extra"]["order"]["unshown"], [])
 
+    def test_a_file_whose_change_a_page_shows_only_one_example_of_is_a_note_until_a_group_names_the_rest(self):
+        codec = "src/app/Codec.java"
+        methods = "".join(f"    byte[] toBytes{i}(int x) {{\n        return new byte[] {{ (byte) x, {i} }};\n    }}\n"
+                          for i in range(12))
+        self.repo.write(codec, "class Codec {\n" + methods + "}\n")
+        data = book()
+        data["journey"][2]["code"].append(f"{codec}:2-4")
+        r = self.build(data)
+
+        self.assertBuilds(r)
+        self.assertIn(f"note: {codec}: 23 of its 25 changed lines are on no page and in no group", r.stdout)
+
+        data["groups"].append({"name": "One toBytes per type", "match": [f"{codec}:5-37"], "text": "The same pattern."})
+        r = self.build(data)
+
+        self.assertNotIn(f"note: {codec}", r.stdout)
+
     def test_a_group_range_past_the_end_of_its_file_stops_the_build(self):
         r = self.build(book(groups=[{"name": "Magic", "match": ["src/test/**", f"{ORDER}:14-99"], "text": "t"}]))
 

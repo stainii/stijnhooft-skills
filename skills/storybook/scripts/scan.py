@@ -310,8 +310,9 @@ def shown_spans(book):
 TRIVIAL = re.compile(r"^\s*(import\b.*|from\s+\S+\s+import\b.*|package\s.*|using\s.*|#include.*|[{}()\[\];,]*)\s*$")
 
 
-def unshown(book, facts, source):
-    """Changed lines in read-tier files that no page shows and no group explains: {path: [[from, to], ...]}."""
+def _hidden(book, facts, source):
+    """Per read-tier file that no group explains: (its changed lines that no page shows and no group explains, the
+    number of its changed lines). Imports, blank lines and lone brackets do not count."""
     spans = shown_spans(book) + group_spans(book)
     grouped = [g.get("match", []) for g in book.get("groups", [])]
     out = {}
@@ -320,8 +321,15 @@ def unshown(book, facts, source):
             continue
         path = f["path"]
         covered = [s for s in spans if s.path == path]
-        lines = sorted({pos for mark, text, pos in source.diff(path)
-                        if mark != " " and not TRIVIAL.match(text) and not any(s.start <= pos <= s.end for s in covered)})
+        changed = {pos for mark, text, pos in source.diff(path) if mark != " " and not TRIVIAL.match(text)}
+        out[path] = (sorted(n for n in changed if not any(s.start <= n <= s.end for s in covered)), len(changed))
+    return out
+
+
+def unshown(book, facts, source):
+    """Changed lines in read-tier files that no page shows and no group explains: {path: [[from, to], ...]}."""
+    out = {}
+    for path, (lines, _) in _hidden(book, facts, source).items():
         ranges = []
         for n in lines:
             if ranges and n - ranges[-1][1] <= 3:
@@ -331,6 +339,19 @@ def unshown(book, facts, source):
         if ranges:
             out[path] = ranges
     return out
+
+
+# A file a page shows, but whose changed lines are mostly on no page and in no group: probably one example of a
+# pattern, with the rest hidden. Small files are left alone: a few lines in the "not shown" list read fine.
+MOSTLY_HIDDEN = 0.5
+HIDDEN_LINES = 20
+
+
+def mostly_hidden(book, facts, source):
+    """[(path, hidden lines, changed lines)] for each file a page shows that hides most of its change."""
+    on_page = {s.path for s in shown_spans(book)}
+    return [(path, len(lines), total) for path, (lines, total) in _hidden(book, facts, source).items()
+            if path in on_page and len(lines) >= HIDDEN_LINES and len(lines) > MOSTLY_HIDDEN * total]
 
 
 def findings(book_dir):
