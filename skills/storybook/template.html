@@ -6,13 +6,14 @@
 <title>storybook</title>
 <!-- The design of every book. build.py puts the book data in place of BOOK_DATA below.
      The journey is a metro map: one coloured lane per layer, one station per stop. Each lane keeps its
-     colour on every page. Red, amber and green are kept for status: ! to decide, ? to check, ✓ holds. Lanes never use them. -->
+     colour on every page. Red, amber and green are kept for status: ! to decide, ✗ needs work, ? to check, ✓ holds. Lanes never use them. -->
 <style>
 :root{--bg:#fff;--card:#fff;--ink:#15172a;--soft:#4f5370;--mute:#62667f;--line:#e3e5ee;--tint:#f6f7fb;
 --accent:#6d3fe0;--accent-bg:#f0eaff;--bad:#c42b30;--bad-bg:#ffe8e8;--good:#0e7a55;--good-bg:#dcf6ea;
 --warn:#8a5a00;--warn-bg:#fff1d6;--br:#b8327a;--br-bg:#fde8f3;
 --l0:#2563eb;--l1:#7c3aed;--l2:#0f766e;--l3:#be185d;--l4:#0369a1;--l5:#4f46e5;--l6:#475569;--on-c:#fff;
 --s-decide:#d93036;--s-decide-fg:#fff;--s-check:#e8a317;--s-check-fg:#3d2a00;--s-holds:#0b7a52;--s-holds-fg:#fff;
+--s-fix:var(--s-decide);--s-fix-fg:var(--s-decide-fg);
 --mono:ui-monospace,SFMono-Regular,Menlo,monospace;--sans:ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;--serif:ui-serif,Georgia,serif}
 /* dark follows the system, unless the reader picked a theme with the toggle */
 :root{color-scheme:light}
@@ -82,9 +83,9 @@ body.cover-on .stop::before{width:12px;height:12px;border-width:3px}
 @media (max-width:640px){.pics{grid-template-columns:1fr!important}.top{flex-wrap:wrap;row-gap:6px}#theme{margin-left:auto}.top #meta{display:none}
 .top .bk{order:3;flex-basis:100%;margin-left:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 .top #t{flex:1 1 0;min-width:0}main{padding:14px 10px 90px}.page{padding:18px 16px}.says{grid-template-columns:1fr}h1{font-size:23px}h1.answer{font-size:27px}}
-/* one status code on every page: ! to decide (red), ? to check (amber), ✓ holds (green). Shape and colour together. */
+/* one status code on every page: ! to decide (red), ✗ needs work (red), ? to check (amber), ✓ holds (green). Shape and colour together. */
 .sb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:17px;height:17px;border-radius:50%;font:800 11px/1 var(--sans);margin-left:2px;vertical-align:-3px}
-.sb.st-decide{background:var(--s-decide);color:var(--s-decide-fg)}.sb.st-check{background:var(--s-check);color:var(--s-check-fg)}.sb.st-holds{background:var(--s-holds);color:var(--s-holds-fg)}
+.sb.st-decide{background:var(--s-decide);color:var(--s-decide-fg)}.sb.st-fix{background:var(--s-fix);color:var(--s-fix-fg)}.sb.st-check{background:var(--s-check);color:var(--s-check-fg)}.sb.st-holds{background:var(--s-holds);color:var(--s-holds-fg)}
 main{max-width:860px;margin:0 auto;padding:28px 20px 90px}
 .page{display:none;padding:8px 4px;min-height:440px}
 .page.on{display:block}
@@ -125,10 +126,11 @@ details ul{padding-left:18px;margin:6px 0}
 /* what a piece of code does, above it: the page says the intent, this ties it to the lines */
 .does{font-size:13.5px;color:var(--ink);padding:6px 10px;border-bottom:1px solid var(--line)}
 .code-h .cmt{float:right;font-family:var(--sans);color:var(--mute)}
-/* review points: a card with a badge; ! decide, ? check, ✓ holds */
+/* review points: a card with a badge; ! decide, ✗ needs work, ? check, ✓ holds */
 .check{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:12px}
 .check>*{grid-column:2}
 .check::before{grid-column:1;grid-row:1/span 3;content:"!";width:24px;height:24px;margin-top:2px;border-radius:50%;background:var(--s-decide);color:var(--s-decide-fg);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.check[data-st=fix]::before{content:"✗"}
 .check[data-st=check]::before{content:"?";background:var(--s-check);color:var(--s-check-fg)}
 .check[data-st=holds]::before{content:"✓";background:var(--s-holds);color:var(--s-holds-fg)}
 .check[data-st=holds]{border-style:dashed}
@@ -293,7 +295,7 @@ const X = D.extra;
 const WORDS_OF = {
   en: {
     locale: 'en-GB', g: {Given: 'Given', When: 'When', Then: 'Then'}, book: 'Book', pagesNav: 'Pages', back: '← Back', next: 'Next →',
-    decide: 'to decide', check: 'to check', holds: 'holds', holdsMany: 'hold',
+    decide: 'to decide', fix: 'needs work', check: 'to check', holds: 'holds', holdsMany: 'hold',
     sev: {high: 'high', med: 'med', low: 'low', ok: 'checked, holds'},
     btnHolds: '✓ Holds', btnFix: '✗ Needs work', youHolds: 'You: holds', youFix: 'You: needs work',
     status: {new: 'new', changed: 'changed', existing: 'existing'}, noTest: 'no test',
@@ -328,7 +330,7 @@ const WORDS_OF = {
   },
   nl: {
     locale: 'nl-NL', g: {Given: 'Gegeven', When: 'Wanneer', Then: 'Dan'}, book: 'Boek', pagesNav: 'Pagina’s', back: '← Terug', next: 'Verder →',
-    decide: 'te beslissen', check: 'na te kijken', holds: 'klopt', holdsMany: 'kloppen',
+    decide: 'te beslissen', fix: 'moet anders', check: 'na te kijken', holds: 'klopt', holdsMany: 'kloppen',
     sev: {high: 'hoog', med: 'middel', low: 'laag', ok: 'nagekeken, klopt'},
     btnHolds: '✓ Klopt', btnFix: '✗ Moet anders', youHolds: 'Jij: klopt', youFix: 'Jij: moet anders',
     status: {new: 'nieuw', changed: 'gewijzigd', existing: 'bestaand'}, noTest: 'geen test',
@@ -374,7 +376,7 @@ const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 const md = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
   .replace(/(^|[^*])\*([^*]+)\*/g, '$1<i>$2</i>');
 const short = p => p.split('/').pop();
-const GLYPH = {decide: '!', check: '?', holds: '✓'}, WORD = {decide: TXT.decide, check: TXT.check, holds: TXT.holds};
+const GLYPH = {decide: '!', fix: '✗', check: '?', holds: '✓'}, WORD = {decide: TXT.decide, fix: TXT.fix, check: TXT.check, holds: TXT.holds};
 const badge = st => `<span class="sb st-${st}" role="img" aria-label="${WORD[st]}">${GLYPH[st]}</span>`;
 const plural = (n, one, many) => n === 1 ? one : many;
 
@@ -536,7 +538,7 @@ function cover() {
     `</div><div class="stats" id="cstats"></div></div><div class="cmap" id="cmap"></div>`;
   if ((D.branches || []).length) h += `<div class="c-branches">${TXT.otherPathsCover} ${D.branches.map(b => `<a class="chip" href="#${b.pages[0].id}" data-go="${b.pages[0].id}">⑂ ${esc(b.label)}</a>`).join('')}</div>`;
   h += `<div class="c-foot">` + LINES.map(l => `<a class="heartbtn" href="#${l.heart}" data-go="${l.heart}" style="${laneOf[l.heart] ? colour(laneOf[l.heart]) : ''}">${MULTI ? `❤ ${esc(l.name)} →` : TXT.toHeart}</a>`).join('') +
-    `<div class="c-legend"><span>${badge('decide')}${TXT.decide}</span><span>${badge('check')}${TXT.check}</span><span><i style="border:2px dashed var(--mute)"></i>${TXT.unchanged}</span></div>`;
+    `<div class="c-legend"><span>${badge('decide')}${TXT.decide}</span><span>${badge('fix')}${TXT.fix}</span><span>${badge('check')}${TXT.check}</span><span><i style="border:2px dashed var(--mute)"></i>${TXT.unchanged}</span></div>`;
   h += '</div><div class="c-scene">';
   if (c.answer) h += `<p class="kick"><span>${TXT.beforeNow}</span></p>`;
   h += `<p class="sub">${md(c.text)}</p>` + pictures(c.pictures);
@@ -556,6 +558,7 @@ function drawCover() {
   const n0 = countOf([...document.querySelectorAll('.check')].map(c => c.dataset.pin));
   const nTests = allPages.reduce((n, p) => n + (X[p.id].tests || []).filter(t => t.status === 'new').length, 0), gaps = allPages.reduce((n, p) => n + (p.untested || []).length, 0);
   document.getElementById('cstats').innerHTML = `<div class="stat s-decide"><b>${n0.decide}</b><span>${TXT.decide}</span></div>` +
+    (n0.fix ? `<div class="stat s-decide"><b>${n0.fix}</b><span>${TXT.fix}</span></div>` : '') +
     (n0.check ? `<div class="stat s-check"><b>${n0.check}</b><span>${TXT.check}</span></div>` : '') +
     `<div class="stat s-tests"><b>${nTests}</b><span>${TXT.newTests(nTests)}</span></div>` +
     (gaps ? `<div class="stat s-gaps"><b>${gaps}</b><span>${TXT.untested}</span></div>` : '');
@@ -603,7 +606,7 @@ function drawCover() {
         label(x, y + 34, s.grey || s.gone, l, 13, 600, 'var(--mute)', s.gone ? 'text-decoration="line-through"' : '', step * SMALL * 1.6) + '</g>';
       return; }
     const n1 = countOf(pinsOn(s.id)), heart = isHeart(s.id), mark = D.lanes[i].mark;
-    const marks = ['decide', 'check'].filter(st => n1[st]);
+    const marks = ['decide', 'fix', 'check'].filter(st => n1[st]);
     let h = `<a class="cst" href="#${s.id}" data-go="${s.id}" aria-label="${esc(s.label)}${marks.length ? ': ' + marks.map(st => `${n1[st]} ${WORD[st]}`).join(', ') : ''}">`;
     if (heart) {
       h += `<circle cx="${x}" cy="${y + 8}" r="30" style="fill:${lv(l)};stroke:var(--bg)" stroke-width="6"/><circle cx="${x}" cy="${y + 8}" r="36" fill="none" style="stroke:${lv(l)}" stroke-width="3"/>` +
@@ -648,11 +651,11 @@ const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { r
   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} }};
 const KEY = 'storybook:' + D.title, state = (() => { try { return JSON.parse(store.get(KEY) || '{}'); } catch (e) { return {}; } })();
 const save = () => store.set(KEY, JSON.stringify(state));
-/* A point's status: your click wins; else the book's severity. high and med: to decide. low: to check. ok: holds. */
-const statusOf = id => { const v = state[id]; if (v === 'fix') return 'decide'; if (v === 'ok') return 'holds';
+/* A point's status: your click wins (needs work, or holds); else the book's severity. high and med: to decide. low: to check. ok: holds. */
+const statusOf = id => { const v = state[id]; if (v === 'fix') return 'fix'; if (v === 'ok') return 'holds';
   const c = document.querySelector(`[data-pin="${CSS.escape(id)}"]`).classList;
   return c.contains('sev-ok') ? 'holds' : c.contains('sev-low') ? 'check' : 'decide'; };
-const countOf = ids => { const n = {decide: 0, check: 0, holds: 0}; ids.forEach(id => n[statusOf(id)]++); return n; };
+const countOf = ids => { const n = {decide: 0, fix: 0, check: 0, holds: 0}; ids.forEach(id => n[statusOf(id)]++); return n; };
 const pinsOn = pid => [...document.querySelectorAll(`.page[data-id="${pid}"] .check`)].map(c => c.dataset.pin);
 const dots = ids => ids.map(id => badge(statusOf(id))).join('');
 document.querySelectorAll('.check .acts').forEach(a => a.onclick = e => {
@@ -744,7 +747,7 @@ function legend() {
   const words = TXT.mark;
   document.getElementById('legend').innerHTML = ['added', 'changed', 'same', 'removed'].filter(n)
     .map(m => `<span class="l-${m}"><i></i>${n(m)} ${words[m]}</span>`).join('') + `<span class="l-heart"><i></i>${TXT.heart}</span>` +
-    `<span class="l-sev">${badge('decide')} ${TXT.decide} ${badge('check')} ${TXT.check} ${badge('holds')} ${TXT.holds}</span>`;
+    `<span class="l-sev">${badge('decide')} ${TXT.decide} ${badge('fix')} ${TXT.fix} ${badge('check')} ${TXT.check} ${badge('holds')} ${TXT.holds}</span>`;
 }
 function draw() {
   sections.forEach(p => p.classList.toggle('on', p.dataset.id === cur));
@@ -784,7 +787,7 @@ function journeyRows(pins) {
 }
 function drawEnd() {
   const n = countOf([...document.querySelectorAll('.check')].map(c => c.dataset.pin));
-  document.getElementById('tally').innerHTML = `<span>${badge('decide')} ${n.decide} ${TXT.decide}</span><span>${badge('check')} ${n.check} ${TXT.check}</span><span>${badge('holds')} ${n.holds} ${plural(n.holds, TXT.holds, TXT.holdsMany)}</span>`;
+  document.getElementById('tally').innerHTML = `<span>${badge('decide')} ${n.decide} ${TXT.decide}</span><span>${badge('fix')} ${n.fix} ${TXT.fix}</span><span>${badge('check')} ${n.check} ${TXT.check}</span><span>${badge('holds')} ${n.holds} ${plural(n.holds, TXT.holds, TXT.holdsMany)}</span>`;
   document.getElementById('endmap').innerHTML = journeyRows(ids => ids.map(p => `<span class="epin">${badge(statusOf(p))}<span>${esc(document.querySelector(`[data-pin="${CSS.escape(p)}"] h3`).textContent)}</span></span>`).join(''));
 }
 document.addEventListener('click', e => {

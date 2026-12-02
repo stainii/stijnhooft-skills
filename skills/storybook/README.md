@@ -86,7 +86,7 @@ unchanged (dashed) or removed (struck through). The page you read is in focus, a
 Other paths hang below the map.
 
 **Review points** sit on the page where they arise. Each one asks for your decision. You tick
-*holds* or *needs work*; the map and the last page show what is still open. The heart of the change
+*holds* or *needs work*; the map and the last page show what still needs work and what is still open. The heart of the change
 has a ❤, and the cover jumps there.
 
 <picture>

@@ -231,6 +231,19 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(tile(), "holds")
         page.click(".page.on .check button[data-v=ok]")
 
+    def test_a_point_you_say_needs_work_is_no_longer_to_decide(self):
+        page, errors = self.open(1280, 800, "discount")
+        page.click(".page.on .check button[data-v=fix]")
+        self.assertEqual(page.eval_on_selector(".page.on .check", "c => c.dataset.st"), "fix")
+        self.assertEqual(page.eval_on_selector("#map .stop.on .sb", "b => b.getAttribute('aria-label')"), "needs work")
+        page.click('#bk .stop[data-go="end"]')
+        tally = page.inner_text("#tally")
+        self.assertIn("1 needs work", tally)
+        self.assertIn("0 to decide", tally)
+        self.assertEqual(page.eval_on_selector_all("#endmap .epin .sb", "bs => bs.map(b => b.getAttribute('aria-label'))"), ["needs work"])
+        self.assertIn("needs work", page.inner_text("#legend"))
+        self.assertEqual(errors, [])
+
     def test_a_label_in_a_timeline_stays_inside_the_picture(self):
         page, _ = self.open(1280, 800, "discount")
         crossing = page.evaluate("""[...document.querySelectorAll('#discount .pic svg')].flatMap(svg => {
@@ -378,3 +391,13 @@ class DutchBrowserTest(unittest.TestCase):
                 text = page.inner_text("body")
                 for word in self.ENGLISH:
                     self.assertNotIn(word, text)
+
+    def test_a_point_marked_moet_anders_shows_so_on_the_end_page(self):
+        page = self.browser.new_page(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
+        self.addCleanup(page.close)
+        page.goto(f"{self.url}#discount")
+        page.click(".page.on .check button[data-v=fix]")
+        page.click('#bk .stop[data-go="end"]')
+        tally = page.inner_text("#tally")
+        self.assertIn("1 moet anders", tally)
+        self.assertIn("0 te beslissen", tally)
