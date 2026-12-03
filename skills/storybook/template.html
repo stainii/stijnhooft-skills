@@ -220,8 +220,8 @@ h1.answer{font:700 38px/1.12 var(--sans);letter-spacing:-.02em;margin:0;max-widt
 .cst{cursor:pointer}.cst:hover text.nm,.cst:focus-visible text.nm{text-decoration:underline}
 .cst:focus-visible{outline:none}.cst:focus-visible circle:first-of-type{stroke-width:10}
 /* where the change sits in the plan: done, this change, the next steps, the rest in one node */
-.c-plan{margin-top:14px}.plabel{font-size:12px;font-weight:600;color:var(--mute)}
-.pstrip{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 0}
+.c-plan{margin-top:28px}
+.pstrip{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 0}
 .pl{font-size:13px;font-weight:600;border-radius:999px;padding:3px 11px;border:1.5px solid var(--line);color:var(--soft)}
 .pl+.pl{margin-left:24px;position:relative}.pl+.pl::before{content:'→';position:absolute;left:-19px;color:var(--mute);font-weight:400}
 .pl a{color:inherit}.pl.done{background:var(--good-bg);border-color:transparent;color:var(--good)}
@@ -548,7 +548,7 @@ function plan(p) {
   const item = i => `<li class="pl ${esc(i.state)}"${i.state === 'this' ? ' aria-current="step"' : ''}>${i.state === 'done' ? '✓ ' : ''}${name(i)}</li>`;
   const later = p.items.filter(i => i.state === 'later').length;
   const tail = [p.next ? `<b>${TXT.nextStep}:</b> ${md(p.next)}` : '', p.stacksOn ? TXT.buildsOn(`<code>${esc(p.stacksOn)}</code>`) : ''].filter(Boolean).join(' ');
-  return `<nav class="c-plan" aria-label="${TXT.plan}"><span class="plabel">📍 ${TXT.plan}</span><ol class="pstrip">` +
+  return `<nav class="c-plan" aria-label="${TXT.plan}"><p class="kick"><span>${TXT.plan}</span></p><ol class="pstrip">` +
     p.items.filter(i => i.state !== 'later').map(item).join('') + (later ? `<li class="pl later">${TXT.more(later)}</li>` : '') +
     `</ol>${tail ? `<p class="pnext">${tail}</p>` : ''}</nav>`;
 }
@@ -557,14 +557,13 @@ function cover() {
   let h = `<section class="page cover" data-id="cover"><div class="c-head"><div class="c-t">` +
     (c.answer ? `<span class="eyebrow">${md(c.title)}</span><h1 class="answer">${md(c.answer)}</h1>` : `<span class="eyebrow">${TXT.problem}</span><h1>${md(c.title)}</h1>`) +
     (MULTI ? `<ol class="c-lines">${LINES.map(l => `<li><a href="#${l.heart}" data-go="${l.heart}">${esc(l.name)}</a> ${md(l.answer)}</li>`).join('')}</ol>` : '') +
-    plan(D.plan) +
     `</div><div class="stats" id="cstats"></div></div><div class="cmap" id="cmap"></div>`;
   if ((D.branches || []).length) h += `<div class="c-branches">${TXT.otherPathsCover} ${D.branches.map(b => `<a class="chip" href="#${b.pages[0].id}" data-go="${b.pages[0].id}">⑂ ${esc(b.label)}</a>`).join('')}</div>`;
   h += `<div class="c-foot">` + LINES.map(l => `<a class="heartbtn" href="#${l.heart}" data-go="${l.heart}" style="${laneOf[l.heart] ? colour(laneOf[l.heart]) : ''}">${MULTI ? `❤ ${esc(l.name)} →` : TXT.toHeart}</a>`).join('') +
     `<div class="c-legend"><span>${badge('decide')}${TXT.decide}</span><span>${badge('fix')}${TXT.fix}</span><span>${badge('check')}${TXT.check}</span><span><i style="border:2px dashed var(--mute)"></i>${TXT.unchanged}</span></div>`;
   h += '</div><div class="c-scene">';
   if (c.answer) h += `<p class="kick"><span>${TXT.beforeNow}</span></p>`;
-  h += `<p class="sub">${md(c.text)}</p>` + pictures(c.pictures);
+  h += `<p class="sub">${md(c.text)}</p>` + pictures(c.pictures) + plan(D.plan);
   h += `<p class="src">` + (D.why === 'records' ? TXT.whyRecords : TXT.whySession)
     + TXT.claimNote(`<span class="claim">${TXT.proofClaim}</span>`) + '</p>';
   if (D.tools.length) h += `<p class="src">${TXT.tools(D.tools.map(t => `<b>${esc(t.tool)}</b> (${esc(t.checked) || TXT.noScope}, ${TXT.findings(t.count)})`).join('; '))}</p>`;
