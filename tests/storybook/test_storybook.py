@@ -732,7 +732,7 @@ class GatherTest(unittest.TestCase):
         r = self.repo.run("gather.py", str(self.repo.root / "books/b"), "--base", base)
 
         self.assertIn(f"read: {ORDER} +", r.stdout)
-        self.assertRegex(r.stdout, rf"read: {ORDER} \+\d+ -\d+ · changed 3-\d+")
+        self.assertRegex(r.stdout, rf"read: {ORDER} \+\d+ -\d+ · changed 7-15\n")  # the added import is not a change to read
 
 
 class MergedBranchTest(unittest.TestCase):
