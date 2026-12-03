@@ -294,6 +294,8 @@ def _plan(plan, out):
         out.append('plan: mark exactly one item "state": "this": the step this change is')
     for item in items:
         where = f"plan item {item.get('name')!r}"
+        if not item.get("name"):
+            out.append("plan item: no name")
         if item.get("state") not in PLAN_STATES:
             out.append(f"{where}: state {item.get('state')!r}: use one of {', '.join(PLAN_STATES)}")
         if item.get("link") and not re.match(r"https?://", item["link"]):

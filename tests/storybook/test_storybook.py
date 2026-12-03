@@ -357,6 +357,11 @@ class StorybookTest(unittest.TestCase):
         self.assertProblem(self.build(book(plan=plan)),
                            "plan item 'Coupons': state 'soon': use one of done, this, next, later")
 
+    def test_a_plan_item_without_a_name_stops_the_build(self):
+        plan = {"items": [{"name": "Discount", "state": "this"}, {"state": "next"}]}
+
+        self.assertProblem(self.build(book(plan=plan)), "plan item: no name")
+
     def test_a_plan_link_must_be_a_web_address(self):
         plan = {"items": [{"name": "Discount", "state": "this", "link": "javascript:alert(1)"}]}
 

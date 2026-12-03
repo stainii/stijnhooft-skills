@@ -545,7 +545,7 @@ function page(p) {
 function plan(p) {
   if (!p || !(p.items || []).length) return '';
   const name = i => /^https?:\/\//.test(i.link || '') ? `<a href="${esc(i.link)}">${esc(i.name)}</a>` : esc(i.name);
-  const item = i => `<li class="pl ${i.state}"${i.state === 'this' ? ' aria-current="step"' : ''}>${i.state === 'done' ? '✓ ' : ''}${name(i)}</li>`;
+  const item = i => `<li class="pl ${esc(i.state)}"${i.state === 'this' ? ' aria-current="step"' : ''}>${i.state === 'done' ? '✓ ' : ''}${name(i)}</li>`;
   const later = p.items.filter(i => i.state === 'later').length;
   const tail = [p.next ? `<b>${TXT.nextStep}:</b> ${md(p.next)}` : '', p.stacksOn ? TXT.buildsOn(`<code>${esc(p.stacksOn)}</code>`) : ''].filter(Boolean).join(' ');
   return `<nav class="c-plan" aria-label="${TXT.plan}"><span class="plabel">📍 ${TXT.plan}</span><ol class="pstrip">` +
