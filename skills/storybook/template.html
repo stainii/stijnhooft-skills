@@ -219,6 +219,15 @@ h1.answer{font:700 38px/1.12 var(--sans);letter-spacing:-.02em;margin:0;max-widt
 .cmap text{font-family:var(--sans)}
 .cst{cursor:pointer}.cst:hover text.nm,.cst:focus-visible text.nm{text-decoration:underline}
 .cst:focus-visible{outline:none}.cst:focus-visible circle:first-of-type{stroke-width:10}
+/* where the change sits in the plan: done, this change, the next steps, the rest in one node */
+.c-plan{margin-top:14px}.plabel{font-size:12px;font-weight:600;color:var(--mute)}
+.pstrip{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 0}
+.pl{font-size:13px;font-weight:600;border-radius:999px;padding:3px 11px;border:1.5px solid var(--line);color:var(--soft)}
+.pl+.pl{margin-left:24px;position:relative}.pl+.pl::before{content:'→';position:absolute;left:-19px;color:var(--mute);font-weight:400}
+.pl a{color:inherit}.pl.done{background:var(--good-bg);border-color:transparent;color:var(--good)}
+.pl.this{background:var(--accent);border-color:var(--accent);color:var(--on-c)}.pl.next{border-color:var(--ink);color:var(--ink)}
+.pl.later{border-style:dashed;color:var(--mute)}
+.pnext{margin:8px 0 0;font-size:14px;color:var(--soft)}.pnext b{color:var(--ink)}
 .c-lines{margin:12px 0 0;padding-left:22px;font-size:15.5px;color:var(--soft);max-width:70ch}.c-lines li{margin:4px 0}.c-lines a{color:var(--ink);font-weight:700;margin-right:4px}
 .kick .lname{font-weight:700;color:var(--ink);white-space:nowrap}
 .cell.line-start{padding-left:34px}
@@ -311,6 +320,7 @@ const WORDS_OF = {
     heart: '❤ the heart', noLonger: 'This path no longer passes:', showCode: 'Show me the code', code: 'code',
     problem: 'The problem', otherPaths: 'Other paths', otherPathsCover: 'Other paths:', toHeart: 'Ride to the heart →', unchanged: 'unchanged',
     beforeNow: 'Before and now',
+    plan: 'Where in the plan', nextStep: 'Next step', buildsOn: b => `Builds on ${b}.`, more: n => `+${n} more`,
     whyRecords: 'There is no session transcript. The <i>why</i> comes from the records: ADRs, commits, the ticket. ',
     whySession: 'The <i>why</i> comes from the session. ',
     claimNote: label => `A statement without proof has the label ${label}.`,
@@ -346,6 +356,7 @@ const WORDS_OF = {
     heart: '❤ het hart', noLonger: 'Dit pad komt hier niet meer langs:', showCode: 'Laat de code zien', code: 'code',
     problem: 'Het probleem', otherPaths: 'Andere paden', otherPathsCover: 'Andere paden:', toHeart: 'Naar het hart →', unchanged: 'ongewijzigd',
     beforeNow: 'Vroeger en nu',
+    plan: 'Waar in het plan', nextStep: 'Volgende stap', buildsOn: b => `Bouwt verder op ${b}.`, more: n => `+${n} meer`,
     whyRecords: 'Er is geen transcript van een sessie. Het <i>waarom</i> komt uit de verslagen: ADR’s, commits, het ticket. ',
     whySession: 'Het <i>waarom</i> komt uit de sessie. ',
     claimNote: label => `Een uitspraak zonder bewijs krijgt het label ${label}.`,
@@ -530,11 +541,23 @@ function page(p) {
   h += (p.checks || []).map(c => check(c, x.checkCode[c.id])).join('') + x.findings.map(f => check(f, f.view)).join('');
   return h + '</section>';
 }
+/* The plan this change is one step of: the done items, this change, the next ones, and the rest folded into one node. */
+function plan(p) {
+  if (!p || !(p.items || []).length) return '';
+  const name = i => /^https?:\/\//.test(i.link || '') ? `<a href="${esc(i.link)}">${esc(i.name)}</a>` : esc(i.name);
+  const item = i => `<li class="pl ${i.state}"${i.state === 'this' ? ' aria-current="step"' : ''}>${i.state === 'done' ? '✓ ' : ''}${name(i)}</li>`;
+  const later = p.items.filter(i => i.state === 'later').length;
+  const tail = [p.next ? `<b>${TXT.nextStep}:</b> ${md(p.next)}` : '', p.stacksOn ? TXT.buildsOn(`<code>${esc(p.stacksOn)}</code>`) : ''].filter(Boolean).join(' ');
+  return `<nav class="c-plan" aria-label="${TXT.plan}"><span class="plabel">📍 ${TXT.plan}</span><ol class="pstrip">` +
+    p.items.filter(i => i.state !== 'later').map(item).join('') + (later ? `<li class="pl later">${TXT.more(later)}</li>` : '') +
+    `</ol>${tail ? `<p class="pnext">${tail}</p>` : ''}</nav>`;
+}
 function cover() {
   const c = D.cover;
   let h = `<section class="page cover" data-id="cover"><div class="c-head"><div class="c-t">` +
     (c.answer ? `<span class="eyebrow">${md(c.title)}</span><h1 class="answer">${md(c.answer)}</h1>` : `<span class="eyebrow">${TXT.problem}</span><h1>${md(c.title)}</h1>`) +
     (MULTI ? `<ol class="c-lines">${LINES.map(l => `<li><a href="#${l.heart}" data-go="${l.heart}">${esc(l.name)}</a> ${md(l.answer)}</li>`).join('')}</ol>` : '') +
+    plan(D.plan) +
     `</div><div class="stats" id="cstats"></div></div><div class="cmap" id="cmap"></div>`;
   if ((D.branches || []).length) h += `<div class="c-branches">${TXT.otherPathsCover} ${D.branches.map(b => `<a class="chip" href="#${b.pages[0].id}" data-go="${b.pages[0].id}">⑂ ${esc(b.label)}</a>`).join('')}</div>`;
   h += `<div class="c-foot">` + LINES.map(l => `<a class="heartbtn" href="#${l.heart}" data-go="${l.heart}" style="${laneOf[l.heart] ? colour(laneOf[l.heart]) : ''}">${MULTI ? `❤ ${esc(l.name)} →` : TXT.toHeart}</a>`).join('') +

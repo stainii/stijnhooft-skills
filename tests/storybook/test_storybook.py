@@ -336,6 +336,32 @@ class StorybookTest(unittest.TestCase):
         self.assertBuilds(r)
         self.assertIn("note: cover: the answer has more than one sentence", r.stdout)
 
+    # --- where the change sits in the plan
+
+    def test_a_plan_reaches_the_page(self):
+        plan = {"items": [{"name": "Prices", "state": "done"}, {"name": "Discount", "state": "this"},
+                          {"name": "Coupons", "state": "next"}], "next": "Coupons, on top of this branch."}
+
+        self.assertBuilds(self.build(book(plan=plan)))
+        self.assertEqual(page_data(self.repo)["plan"], plan)
+
+    def test_a_plan_must_mark_exactly_one_item_as_this_change(self):
+        for states in (["done", "next"], ["this", "this"]):
+            with self.subTest(states=states):
+                plan = {"items": [{"name": f"Step {i}", "state": s} for i, s in enumerate(states)]}
+                self.assertProblem(self.build(book(plan=plan)), 'plan: mark exactly one item "state": "this"')
+
+    def test_a_plan_item_with_an_unknown_state_stops_the_build(self):
+        plan = {"items": [{"name": "Discount", "state": "this"}, {"name": "Coupons", "state": "soon"}]}
+
+        self.assertProblem(self.build(book(plan=plan)),
+                           "plan item 'Coupons': state 'soon': use one of done, this, next, later")
+
+    def test_a_plan_link_must_be_a_web_address(self):
+        plan = {"items": [{"name": "Discount", "state": "this", "link": "javascript:alert(1)"}]}
+
+        self.assertProblem(self.build(book(plan=plan)), "plan item 'Discount': link 'javascript:alert(1)': give an http(s) address")
+
     # --- the journey map
 
     def test_each_stop_gets_a_lane_guessed_from_its_path_unless_the_book_names_it(self):

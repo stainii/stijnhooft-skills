@@ -62,6 +62,12 @@ the commit messages, and name the source. A decision the code shows but no recor
 yours to invent: write what the code does, mark it a *claim*, and add a review point that asks the
 user why. Set `why` in `book.json` to `"records"` in that case.
 
+Then the plan, if there is one: is this change one step of something bigger? Look in the branch name,
+the commits, the ticket (an epic, a task list, a parent issue), a plan file in the repo, and the
+conversation. When you find one, write `plan` in step 4: the items done, this change, the next ones,
+the rest, and the next step. With `--against <branch>`, set `stacksOn` to that branch. Never invent
+a plan: no plan found, no `plan`.
+
 Done when you can name, for every read-tier file, the step of the journey it belongs to, or why it
 belongs to none.
 
@@ -123,6 +129,8 @@ English and leave `lang` out. Then write `book.json` with your file-write tool, 
   more, such as an ADR: `"ADR-0022 · d7964ca"`.
 - The **cover**: the problem as the user saw it, the change in one sentence (`answer`), and the
   user's example as a before and a now picture.
+- The **plan**, when step 2 found one: each item in plan order with its state, a link where the
+  plan has one, and `next`, the next step in one sentence.
 - **News** (new or renamed things), **groups** (files, or `path:from-to` parts of a file, that no
   page shows, and what they do), and the **retell**.
 

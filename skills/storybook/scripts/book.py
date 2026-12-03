@@ -6,6 +6,7 @@ from source import Span, ranges
 
 REQUIRED = ["title", "why", "cover", "retell"]
 LANGS = {"en", "nl"}  # the languages template.html has its own words in
+PLAN_STATES = ["done", "this", "next", "later"]
 RESERVED = {"cover", "new", "behind", "end"}  # the pages every book has; a page, branch or review point with one of these ids is lost
 SENTENCE = re.compile(r"[^.!?]+[.!?]+(?=\s|$)")
 LONG_SENTENCE = 20  # WRITING.md
@@ -167,6 +168,8 @@ def problems(book, facts, source):
 
     if book.get("lang", "en") not in LANGS:
         out.append(f"lang: {book['lang']!r}: use one of {', '.join(sorted(LANGS))}")
+    if "plan" in book:
+        _plan(book["plan"], out)
 
     all_pages = pages(book)
     ids = [p.get("id") for p in all_pages] + [b.get("id") for b in book.get("branches", [])]
@@ -229,7 +232,7 @@ def problems(book, facts, source):
         _long(prose(p), where, notes)
 
     cover = book["cover"]
-    _long([cover.get("title"), cover.get("text"), cover.get("answer"), book["retell"]]
+    _long([cover.get("title"), cover.get("text"), cover.get("answer"), (book.get("plan") or {}).get("next"), book["retell"]]
           + [n.get("text") for n in book.get("news", [])] + [g.get("text") for g in book.get("groups", [])]
           + [line.get("answer") for line in book.get("lines", [])], "cover, news, groups or retell", notes)
     if len(sentences(book["cover"].get("answer"))) > 1:
@@ -281,6 +284,20 @@ def _long(texts, where, notes):
         for s in sentences(text if isinstance(text, str) else None):
             if len(s.split()) > LONG_SENTENCE:
                 notes.append(f"{where}{STYLE}{len(s.split())} words: {s.strip()[:60]}...")
+
+
+def _plan(plan, out):
+    """The plan this change is one step of: each item in a known state, exactly one of them this change, and a link
+    only to a web address (the page makes it a link)."""
+    items = plan.get("items") or []
+    if sum(1 for i in items if i.get("state") == "this") != 1:
+        out.append('plan: mark exactly one item "state": "this": the step this change is')
+    for item in items:
+        where = f"plan item {item.get('name')!r}"
+        if item.get("state") not in PLAN_STATES:
+            out.append(f"{where}: state {item.get('state')!r}: use one of {', '.join(PLAN_STATES)}")
+        if item.get("link") and not re.match(r"https?://", item["link"]):
+            out.append(f"{where}: link {item['link']!r}: give an http(s) address")
 
 
 def _lines(book, all_pages, out):
