@@ -1,3 +1,4 @@
+import copy
 import json
 import re
 import subprocess
@@ -74,6 +75,10 @@ class OrderTest {
 """
 
 
+TESTS = {"name": "Tests", "match": ["src/test/**"], "text": "On the page they prove."}
+MAGIC = {"name": "Magic", "match": [f"{ORDER}:14-16"], "text": "A number for later."}
+
+
 def book(**overrides):
     data = {
         "title": "T-1 · Discount", "why": "conversation",
@@ -89,7 +94,7 @@ def book(**overrides):
              "checks": [{"id": "edge", "sev": "med", "kind": "assumption", "title": "Is 100 euro itself a big order?",
                          "ask": "Your decision: keep > 100, or use >= 100?"}]},
         ],
-        "groups": [{"name": "Tests", "match": ["src/test/**"], "text": "On the page they prove."}],
+        "groups": copy.deepcopy([TESTS, MAGIC]),
         "retell": "You order for 200 euro. The order gets 10 euro off.",
     }
     data.update(overrides)
@@ -340,7 +345,7 @@ class StorybookTest(unittest.TestCase):
 
     def test_each_stop_gets_a_lane_guessed_from_its_path_unless_the_book_names_it(self):
         self.repo.write("src/app/api/OrderController.java", "class OrderController {}\n")
-        data = book(groups=[{"name": "Rest", "match": ["src/test/**", "src/app/api/**"], "text": "t"}])
+        data = book(groups=[{"name": "Rest", "match": ["src/test/**", "src/app/api/**"], "text": "t"}, MAGIC])
         data["journey"][1]["at"] = "src/app/api/OrderController.java:1"
         data["journey"][2]["layer"] = "Shop"
         self.assertBuilds(self.build(data))
@@ -361,7 +366,7 @@ class StorybookTest(unittest.TestCase):
         self.repo.write("src/app/Coupon.java", "class Coupon {\n  int off() { return 5; }\n}\n")
         data = book()
         data["journey"].append({"id": "coupon", "g": "Then", "label": "Coupon", "title": "A coupon",
-                                "code": ["src/app/Coupon.java:2-2"]})
+                                "code": ["src/app/Coupon.java:1-2"]})
         data["journey"].append({"gone": "Old check", "was": ORDER})
         self.assertBuilds(self.build(data))
         data = page_data(self.repo)
@@ -411,7 +416,7 @@ class StorybookTest(unittest.TestCase):
     def test_a_typescript_test_keeps_its_sentence_as_its_name(self):
         self.repo.write("src/app/order.spec.ts", "describe('order', () => {\n  it('gives a discount on a big order', () => {\n"
                                                  "    expect(discount(200)).toBe(10);\n  });\n});\n")
-        self.assertBuilds(self.build(book(groups=[{"name": "Tests", "match": ["src/test/**", "**/*.spec.ts"], "text": "t"}])))
+        self.assertBuilds(self.build(book(groups=[{"name": "Tests", "match": ["src/test/**", "**/*.spec.ts"], "text": "t"}, MAGIC])))
 
         names = [t["name"] for t in page_data(self.repo)["extra"]["discount"]["tests"]]
 
@@ -425,7 +430,7 @@ class StorybookTest(unittest.TestCase):
     def test_a_vendored_file_that_contains_a_symbol_is_not_a_user(self):
         self.repo.write("web/public/font/Glyphs.svg", '<glyph glyph-name="discount" d="M0 0"/>\n')
 
-        self.assertBuilds(self.build(book(groups=[{"name": "Font", "match": ["src/test/**", "web/**"], "text": "t"}])))
+        self.assertBuilds(self.build(book(groups=[{"name": "Font", "match": ["src/test/**", "web/**"], "text": "t"}, MAGIC])))
 
         self.assertEqual(page_data(self.repo)["extra"]["discount"]["users"], {"src/app/Report.java": 1})
 
@@ -466,24 +471,6 @@ class StorybookTest(unittest.TestCase):
 
         self.assertNotIn(f"unshown {ORDER}", self.repo.scan().stdout)
         self.assertBuilds(self.repo.build())
-        self.assertEqual(page_data(self.repo)["extra"]["order"]["unshown"], [])
-
-    def test_a_file_whose_change_a_page_shows_only_one_example_of_is_a_note_until_a_group_names_the_rest(self):
-        codec = "src/app/Codec.java"
-        methods = "".join(f"    byte[] toBytes{i}(int x) {{\n        return new byte[] {{ (byte) x, {i} }};\n    }}\n"
-                          for i in range(12))
-        self.repo.write(codec, "class Codec {\n" + methods + "}\n")
-        data = book()
-        data["journey"][2]["code"].append(f"{codec}:2-4")
-        r = self.build(data)
-
-        self.assertBuilds(r)
-        self.assertIn(f"note: {codec}: 23 of its 25 changed lines are on no page and in no group", r.stdout)
-
-        data["groups"].append({"name": "One toBytes per type", "match": [f"{codec}:5-37"], "text": "The same pattern."})
-        r = self.build(data)
-
-        self.assertNotIn(f"note: {codec}", r.stdout)
 
     def test_a_group_range_past_the_end_of_its_file_stops_the_build(self):
         r = self.build(book(groups=[{"name": "Magic", "match": ["src/test/**", f"{ORDER}:14-99"], "text": "t"}]))
@@ -493,6 +480,7 @@ class StorybookTest(unittest.TestCase):
     def test_code_that_names_none_of_the_pages_symbols_is_a_note(self):
         data = book()
         data["journey"][0]["code"] = [f"{ORDER}:14-16"]
+        data["groups"].append({"name": "Total", "match": [f"{ORDER}:6-8"], "text": "The total takes the discount off."})
 
         r = self.build(data)
 
@@ -513,6 +501,7 @@ class StorybookTest(unittest.TestCase):
         data = book()
         data["journey"][0]["title"] = " ".join(["word"] * 25) + "."
         data["journey"][0]["code"] = [f"{ORDER}:14-16"]
+        data["groups"].append({"name": "Total", "match": [f"{ORDER}:6-8"], "text": "The total takes the discount off."})
 
         r = self.build(data)
 
@@ -598,18 +587,17 @@ class StorybookTest(unittest.TestCase):
 
         self.assertIn(f"code '{ORDER}' has no line numbers", self.repo.scan().stdout)
 
-    def test_changed_code_that_no_page_shows_is_on_the_page_of_its_file_without_imports(self):
-        self.assertBuilds(self.build(book()))
+    def test_changed_code_that_no_page_shows_and_no_group_explains_stops_the_build_without_its_imports(self):
+        r = self.build(book(groups=[TESTS]))
 
-        unshown = page_data(self.repo)["extra"]["order"]["unshown"]
-
-        self.assertEqual([u["ref"] for u in unshown], [f"{ORDER}:14-15"])
+        self.assertProblem(r, f"{ORDER}:14-15: changed, but no page shows it and no group explains it")
+        self.assertNotIn(f"{ORDER}:3", r.stdout)
 
     def test_the_cover_names_the_repos_written_rules_when_no_tool_checked_them(self):
         self.repo.write("AGENTS.md", "Read time from the clock.\n")
         self.repo.git("add", "AGENTS.md")
 
-        self.assertBuilds(self.build(book(groups=[{"name": "Docs", "match": ["AGENTS.md", "src/test/**"], "text": "t"}])))
+        self.assertBuilds(self.build(book(groups=[{"name": "Docs", "match": ["AGENTS.md", "src/test/**"], "text": "t"}, MAGIC])))
 
         self.assertEqual(page_data(self.repo)["rules"], ["AGENTS.md"])
 
@@ -672,7 +660,7 @@ class StorybookTest(unittest.TestCase):
 
     def test_scan_starts_with_the_count_of_changed_code_no_page_shows(self):
         self.repo.gather("--base", self.base)
-        self.repo.write_book(book())
+        self.repo.write_book(book(groups=[TESTS]))
 
         out = self.repo.scan().stdout.splitlines()
 
@@ -696,7 +684,7 @@ class StorybookTest(unittest.TestCase):
 
     def test_scan_prints_the_tests_and_users_per_page(self):
         self.repo.gather("--base", self.base)
-        self.repo.write_book(book())
+        self.repo.write_book(book(groups=[TESTS]))
 
         r = self.repo.scan()
 
@@ -732,7 +720,7 @@ class GatherTest(unittest.TestCase):
         r = self.repo.run("gather.py", str(self.repo.root / "books/b"), "--base", base)
 
         self.assertIn(f"read: {ORDER} +", r.stdout)
-        self.assertRegex(r.stdout, rf"read: {ORDER} \+\d+ -\d+ · changed 3-\d+")
+        self.assertRegex(r.stdout, rf"read: {ORDER} \+\d+ -\d+ · changed 7-15\n")  # the added import is not a change to read
 
 
 class MergedBranchTest(unittest.TestCase):
