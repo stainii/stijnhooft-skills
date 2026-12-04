@@ -43,7 +43,6 @@ each page you can open:
 - **Why like this?**: the reason for each decision, who took it, and the alternatives.
 - **Who else uses this**: other code that uses the same names, per folder. That is where a change
   can break something far away.
-- **Not shown on any page**: changed code the story does not explain. Read it yourself.
 
 <table>
 <tr><td width="30%"><b>Show me the code</b><br>The changed lines, each piece with why it is on this page.</td><td>
