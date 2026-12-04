@@ -125,6 +125,10 @@ English and leave `lang` out. Then write `book.json` with your file-write tool, 
   user's example as a before and a now picture.
 - **News** (new or renamed things), **groups** (files, or `path:from-to` parts of a file, that no
   page shows, and what they do), and the **retell**.
+- **Try it** (`tryIt`): how the reviewer tries the change by hand. Write the scenarios from the
+  cover's before and now pictures, so the reviewer sees the problem go away: what to do, and what
+  they then see. Link each one to the page where it starts. A change nobody can try by hand (a
+  refactor, a build script) has no `tryIt`.
 
 Never write a line range you did not take from the diff or from reading that file. A guessed range
 is a bug: `build.py` stops when a page's code in a changed file holds none of its changed lines.

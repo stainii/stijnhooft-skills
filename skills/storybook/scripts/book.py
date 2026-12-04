@@ -228,10 +228,18 @@ def problems(book, facts, source):
             notes.append(f"{where}: the line under the title has more than two sentences")
         _long(prose(p), where, notes)
 
+    for n, t in enumerate(book.get("tryIt", []), 1):
+        for k, hint in (("do", "say what the reviewer does"), ("expect", "say what the reviewer sees")):
+            if not t.get(k):
+                out.append(f"tryIt {n}: no {k}: {hint}")
+        if t.get("page") and t["page"] not in page_ids:
+            out.append(f"tryIt {n}: page {t['page']!r} is not a page")
+
     cover = book["cover"]
     _long([cover.get("title"), cover.get("text"), cover.get("answer"), book["retell"]]
           + [n.get("text") for n in book.get("news", [])] + [g.get("text") for g in book.get("groups", [])]
-          + [line.get("answer") for line in book.get("lines", [])], "cover, news, groups or retell", notes)
+          + [t.get(k) for t in book.get("tryIt", []) for k in ("do", "expect")]
+          + [line.get("answer") for line in book.get("lines", [])], "cover, news, groups, tryIt or retell", notes)
     if len(sentences(book["cover"].get("answer"))) > 1:
         notes.append("cover: the answer has more than one sentence")
     most = max(4, 2 * len(book["lines"])) if book.get("multi") else 4

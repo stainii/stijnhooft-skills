@@ -289,6 +289,16 @@ class StorybookTest(unittest.TestCase):
         self.assertBuilds(self.build(book(lang="nl")))
         self.assertEqual(page_data(self.repo)["lang"], "nl")
 
+    def test_a_scenario_to_try_by_hand_needs_what_to_do_and_what_to_expect(self):
+        r = self.build(book(tryIt=[{"do": "Order for 200 euro."}]))
+
+        self.assertProblem(r, "tryIt 1: no expect: say what the reviewer sees")
+
+    def test_a_scenario_to_try_by_hand_starts_on_a_page(self):
+        r = self.build(book(tryIt=[{"do": "Order for 200 euro.", "expect": "You pay 190 euro.", "page": "nowhere"}]))
+
+        self.assertProblem(r, "tryIt 1: page 'nowhere' is not a page")
+
     def test_a_branch_must_fork_from_a_page(self):
         branch = {"id": "b", "from": "nowhere", "label": "Small order", "pages": [
             {"id": "small", "g": "When", "label": "Small", "title": "A small order", "code": [f"{ORDER}:11-11"]}]}
@@ -572,7 +582,7 @@ class StorybookTest(unittest.TestCase):
         r = self.build(data)
 
         self.assertIn("note: page discount: a sentence of 27 words", r.stdout)
-        self.assertIn("note: cover, news, groups or retell: a sentence of 21 words", r.stdout)
+        self.assertIn("note: cover, news, groups, tryIt or retell: a sentence of 21 words", r.stdout)
 
     def test_a_book_without_notes_says_so(self):
         r = self.build(book())
