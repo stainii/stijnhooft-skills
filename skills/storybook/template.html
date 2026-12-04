@@ -245,7 +245,6 @@ h1.answer{font:700 38px/1.12 var(--sans);letter-spacing:-.02em;margin:0;max-widt
 details.users summary .tc,.tests summary .tc,.f-code summary .tc{font-size:12px;color:var(--mute);margin-left:6px;font-weight:400}
 .ul{list-style:none;padding:0;margin:6px 0 0}.ul li{font-size:13px;color:var(--soft);padding:3px 0}
 .ul details{border:0;padding:0;margin:2px 0 0}.ul details summary{font-size:12px;font-weight:500}
-details.unflagged summary{color:var(--ink)}
 .proof{font-size:12px;color:var(--good);font-weight:600}.claim{font-size:12px;color:var(--warn);font-weight:700}
 .heart{white-space:nowrap;display:inline-block;font-size:12px;font-weight:500;color:var(--soft);border:1px solid var(--c,var(--accent));border-radius:999px;padding:2px 9px;vertical-align:5px}
 .tests summary .tc{font-size:12px;color:var(--mute);margin-left:6px}
@@ -315,8 +314,6 @@ const WORDS_OF = {
     names: names => `The names: ${names}.`, onPage: link => `On ${link}:`, files: n => `${n} files`,
     renamed: 'renamed', followRename: (n, pairs) => `${n} test${n === 1 ? '' : 's'} only follow${n === 1 ? 's' : ''} the rename ${pairs}`,
     newTests: n => n === 1 ? 'new test' : 'new tests', comments: 'comments only',
-    unshownFold: n => `Not shown on any page · ${n} part${n > 1 ? 's' : ''}`,
-    unshownText: 'This changed code is on no page. Nobody explains it. Read it yourself.',
     heart: '❤ the heart', noLonger: 'This path no longer passes:', showCode: 'Show me the code', code: 'code',
     problem: 'The problem', otherPaths: 'Other paths', otherPathsCover: 'Other paths:', toHeart: 'Ride to the heart →', unchanged: 'unchanged',
     beforeNow: 'Before and now',
@@ -351,8 +348,6 @@ const WORDS_OF = {
     names: names => `De namen: ${names}.`, onPage: link => `Op ${link}:`, files: n => `${n} bestanden`,
     renamed: 'hernoemd', followRename: (n, pairs) => `${n} test${n === 1 ? ' volgt' : 's volgen'} alleen de nieuwe naam ${pairs}`,
     newTests: n => n === 1 ? 'nieuwe test' : 'nieuwe tests', comments: 'alleen commentaar',
-    unshownFold: n => `Op geen enkele pagina · ${n} ${n > 1 ? 'stukken' : 'stuk'}`,
-    unshownText: 'Deze gewijzigde code staat op geen pagina. Niemand legt haar uit. Lees haar zelf.',
     heart: '❤ het hart', noLonger: 'Dit pad komt hier niet meer langs:', showCode: 'Laat de code zien', code: 'code',
     problem: 'Het probleem', otherPaths: 'Andere paden', otherPathsCover: 'Andere paden:', toHeart: 'Naar het hart →', unchanged: 'ongewijzigd',
     beforeNow: 'Vroeger en nu',
@@ -521,8 +516,6 @@ function users(p, x) {
   Object.entries(away).forEach(([pid, fs]) => inner += `<p>${TXT.onPage(`<a href="#${esc(pid)}">${esc(labelOf(pid))}</a>`)}</p><ul class="ul">${byFolder(fs, short)}</ul>`);
   return `<details class="users"><summary>${TXT.whoElse}<span class="tc">· ${list.length ? TXT.outside(list.length) : TXT.nobody}</span></summary>${inner}</details>`;
 }
-const unshown = x => x.unshown && x.unshown.length ? fold(TXT.unshownFold(x.unshown.length),
-  `<p class="mute">${TXT.unshownText}</p>` + x.unshown.map(code).join(''), 'unflagged') : '';
 
 function page(p) {
   const x = X[p.id], b = branchOfPage[p.id], layer = laneOf[p.id] || (b && laneOf[b.from]);
@@ -537,7 +530,7 @@ function page(p) {
   if (p.contract) h += `<div class="contract"><div class="lbl">${md(p.contract.label)}</div>${(p.contract.before || []).map(l => `<code class="d">${esc(l)}</code>`).join('')}${p.contract.after.map(l => `<code class="a">${esc(l)}</code>`).join('')}</div>`;
   const add = lineCount(x.code, '+'), del = lineCount(x.code, '-');
   h += fold(TXT.showCode + (add || del ? `<span class="tc">· <span class="add-n">+${add}</span> <span class="del-n">−${del}</span></span>` : ''), x.code.map(code).join(''), 'f-code');
-  h += tests(p, x) + why(p.why) + users(p, x) + unshown(x);
+  h += tests(p, x) + why(p.why) + users(p, x);
   h += (p.checks || []).map(c => check(c, x.checkCode[c.id])).join('') + x.findings.map(f => check(f, f.view)).join('');
   return h + '</section>';
 }
@@ -655,7 +648,7 @@ function behind() {
   const t = D.totals, x = X.behind;
   let h = `<section class="page" data-id="behind"><p class="kick"><span>${TXT.behind}</span></p><h1>${TXT.behindTitle}</h1><p class="sub">${TXT.behindSub(t.files, t.shown)}</p>`;
   h += `<div class="groups">${(D.groups || []).map(g => `<div class="grp"><b>${md(g.name)}</b><span>${md(g.text)}</span></div>`).join('')}</div>`;
-  h += unshown(x) + x.findings.map(f => check(f, f.view)).join('');
+  h += x.findings.map(f => check(f, f.view)).join('');
   return h + '</section>';
 }
 function end() {

@@ -247,12 +247,14 @@ def collect(base, root, env, head=None):
 
 
 def hunks(facts, root, env):
-    """Each read file's changed lines as ranges ("changed"), from the diff: the line numbers a page can point at."""
+    """Each read file's changed lines as ranges ("changed"), from the diff: the line numbers a page can point at.
+    Imports, blank lines and lone brackets are left out, as build.py leaves them out: a page that shows only those
+    shows no change."""
     from source import Source, ranges  # source.py builds on this module
     source = Source(root, facts["base"], facts, env)
     for f in facts["files"]:
         if f["tier"] == "read":
-            f["changed"] = ranges(source.changed_lines(f["path"], trivial=True))
+            f["changed"] = ranges(source.changed_lines(f["path"]))
 
 
 def main(argv=None):
