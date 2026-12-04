@@ -46,7 +46,7 @@ def full_book():
                   {"id": "gift", "from": "extra", "label": "A gift card instead of money",
                    "pages": [{"id": "gift-1", "g": "Given", "label": "Gift", "title": "A gift card pays",
                               "code": [f"{ORDER}:14-16"]}]}],
-        tryIt=[{"do": "Put 200 euro of books in the cart, and go to checkout.", "expect": "The total is 190 euro.",
+        tryIt=[{"do": "Put 200 euro of books in the cart, and pay.", "expect": "The total is 190 euro.",
                 "page": "discount"},
                {"do": "Put 50 euro of books in the cart.", "expect": "The total stays 50 euro."}],
     )
@@ -267,7 +267,7 @@ class BrowserTest(unittest.TestCase):
     def test_the_end_page_says_how_to_try_the_change_by_hand(self):
         page, _ = self.open(1280, 800, "end")
         self.assertEqual(page.eval_on_selector_all("#tryit li .tdo", "ds => ds.map(d => d.textContent)"),
-                         ["Put 200 euro of books in the cart, and go to checkout.", "Put 50 euro of books in the cart."])
+                         ["Put 200 euro of books in the cart, and pay.", "Put 50 euro of books in the cart."])
         self.assertEqual(page.eval_on_selector_all("#tryit li .texp", "es => es.map(e => e.textContent)"),
                          ["The total is 190 euro.", "The total stays 50 euro."])
         page.click("#tryit li a[data-go]")
