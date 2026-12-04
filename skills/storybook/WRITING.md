@@ -117,3 +117,4 @@ Every text on every page passes all of these:
   and ends on the reviewer's decision.
 - Each piece of code says, in one sentence, why it is on its page, not what its lines contain.
 - The cover's answer is one sentence. The retelling has four sentences or fewer.
+- Each scenario to try by hand ends on a fact the reviewer can see, not "It works".

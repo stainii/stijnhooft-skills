@@ -294,7 +294,7 @@ class StorybookTest(unittest.TestCase):
 
         self.assertProblem(r, "tryIt 1: no expect: say what the reviewer sees")
 
-    def test_a_scenario_to_try_by_hand_starts_on_a_page(self):
+    def test_a_scenario_to_try_by_hand_starts_on_a_page_that_exists(self):
         r = self.build(book(tryIt=[{"do": "Order for 200 euro.", "expect": "You pay 190 euro.", "page": "nowhere"}]))
 
         self.assertProblem(r, "tryIt 1: page 'nowhere' is not a page")

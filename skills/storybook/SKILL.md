@@ -170,7 +170,7 @@ wrong without a problem to show it. Run `gather.py` again and check every page's
 file no page shows and no group explains, a reference past the end of its file, a "Why" with no
 proof and no claim mark, a review point without its decision, a retell longer than four
 sentences, page code in a changed file that holds none of its changed lines (the problem names where the
-change is). Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
+change is), a scenario to try by hand without its `do` or `expect`, or with a page that does not exist. Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
 a page whose code names none of its symbols in any entry (probably the wrong lines: a field or
 setter beside the method that names one is fine), a file a page shows whose changed lines are mostly
 on no page and in no group (probably a pattern shown once: see step 5), and last, each sentence over
