@@ -6,17 +6,22 @@ Skills for AI agents. A skill teaches the agent a new task.
 
 | | Skill | What you get |
 |---|---|---|
+| 🧱 | [**slices**](skills/slices/README.md) | *Code in steps a reviewer can follow.*<br>A slice plan before the code, one commit per concern, and a checkpoint where you can review. |
 | 📮 | [**review-brief**](skills/review-brief/README.md) | *Get up to speed with the context, right in the PR itself.*<br>A visual description for your MR or PR: the plan, the flow before and after, how to test. |
 | 📖 | [**storybook**](skills/storybook/README.md) | *The developer sits next to you, and explains what they did.*<br>A picture book of the change: one journey through the code, page by page, with the why and the tests. |
 
 ## What to use when
 
-An agent writes code fast. Somebody still has to understand it before it merges. Both skills tell
-that person what changed and why: pictures first, in the project's own words.
+An agent writes code fast. Somebody still has to understand it before it merges. The slices skill
+makes the change easy to follow while the agent writes it. The other two skills tell the reviewer
+what changed and why: pictures first, in the project's own words.
 
 ```mermaid
 flowchart LR
-    done([🤖 The agent is done]) --> q{Can a reviewer<br/>hold it in their head?}
+    start([🤖 The agent writes code]) --> slices[🧱 slices<br/>one commit per concern]
+    slices -- own MR --> start
+    slices --> done([🤖 The agent is done])
+    done --> q{Can a reviewer<br/>hold it in their head?}
     q -- yes --> brief[📮 review-brief]
     q -- no --> split{Can you split it?}
     split -- yes --> more[Two smaller MRs] --> brief
@@ -25,6 +30,7 @@ flowchart LR
     both --> team
     both --> owner[(Local web page<br/>🧑‍💻 the owner)]
 
+    style slices fill:#fef3c7,stroke:#d97706
     style brief fill:#d1fae5,stroke:#059669
     style both fill:#dbeafe,stroke:#2563eb
 ```
@@ -116,6 +122,13 @@ Each skill has its own README with all the details.
 For **review-brief**, ask in your own words: "write the MR", "create a PR for this branch". The agent asks
 before it creates or changes one.
 
+For **slices**, the agent starts it before it writes code. Another workflow can keep it busy, so
+add this line to `~/.claude/CLAUDE.md`, or to `AGENTS.md` for other agents:
+
+```markdown
+Before you write code for a feature, fix or refactor, load the `slices` skill.
+```
+
 For **storybook**, run it at the end of a session, before you close the conversation:
 
 | Command | What it does |
@@ -132,7 +145,7 @@ skill for all your projects:
 npx skills add stainii/stijnhooft-skills --skill storybook -g
 ```
 
-Replace `storybook` with `review-brief` for the other skill.
+Replace `storybook` with `review-brief` or `slices` for the other skills.
 
 Without `-g`, it installs the skill only for the project you are in.
 
