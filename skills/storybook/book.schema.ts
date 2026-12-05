@@ -21,6 +21,7 @@ interface Book {
     answer?: Text;               // the change in one sentence, the conclusion first: "A min/max task now counts from the day you close it."
     pictures?: Panel[];          // the user's example, as they saw it: a before and a now panel
   };
+  plan?: Plan;                   // the bigger plan this change is one step of. Left out: no plan, no strip on the cover
   news?: { name: string; kind: "new" | "renamed" | "changed"; text: Text; page?: Id }[]; // "New in this book"
   // One journey: heart, journey and branches. Two or more journeys that do not meet: lines instead.
   heart?: Id;                    // the page that holds the core of the change
@@ -38,6 +39,14 @@ interface TryIt {
   do: Text;                      // the steps, in one line: "Close the task on 15 April, and wait for the next round."
   expect: Text;                  // what the reviewer then sees, as a fact: "The task comes back on 15 May."
   page?: Id;                     // the page where the scenario starts: the last page links to it
+}
+
+// Where the change sits in a bigger plan: an epic, an issue with a task list, a plan file. Found, never invented.
+interface Plan {
+  items: { name: string; state: "done" | "this" | "next" | "later"; link?: string }[]; // in plan order; exactly one
+                                 // "this"; the cover folds the "later" items into one node. link: an http(s) address
+  next?: Text;                   // the next step, and whether it stacks on this branch: "#19, the end page, on top of this branch."
+  stacksOn?: string;             // the branch this change is built on, when it is not the default branch
 }
 
 // A journey of its own: it shares no entry point with the others, and does not meet them on the way. A journey that

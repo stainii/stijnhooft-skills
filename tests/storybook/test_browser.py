@@ -19,10 +19,14 @@ SMALLEST_TEXT = 9  # px, for HTML text; the pictures' SVG text scales with the p
 
 
 def full_book():
-    """Every part of the map: layers, a grey stop, a gone stop, a branch, the cover's answer."""
+    """Every part of the map: layers, a grey stop, a gone stop, a branch, the cover's answer and the plan."""
     return book(
         cover={"title": "Big orders cost too much", "text": "A customer paid full price for 200 euro.",
                "answer": "An order above 100 euro now gets 10 euro off."},
+        plan={"items": [{"name": "Prices", "state": "done", "link": "https://example.com/1"},
+                        {"name": "Discount", "state": "this"}, {"name": "Coupons", "state": "next"},
+                        {"name": "Gift cards", "state": "later"}, {"name": "Loyalty", "state": "later"}],
+              "next": "Coupons, on top of this branch.", "stacksOn": "prices"},
         journey=[
             {"id": "order", "g": "When", "label": "You order", "layer": "Shop", "title": "You order for 200 euro",
              "code": [f"{ORDER}:6-8"], "symbols": ["total"]},
@@ -277,6 +281,13 @@ class BrowserTest(unittest.TestCase):
         page, _ = self.open(1280, 800)
         self.assertIn("now gets 10 euro off", page.inner_text("h1.answer"))
 
+    def test_the_cover_shows_where_the_change_sits_in_the_plan_and_the_next_step(self):
+        page, _ = self.open(1280, 800)
+        self.assertEqual(page.eval_on_selector_all(".c-plan .pl", "ps => ps.map(p => [p.className, p.textContent])"),
+                         [["pl done", "✓ Prices"], ["pl this", "Discount"], ["pl next", "Coupons"], ["pl later", "+2 more"]])
+        self.assertEqual(page.get_attribute(".c-plan .pl.done a", "href"), "https://example.com/1")
+        self.assertEqual(page.inner_text(".c-plan .pnext"), "Next step: Coupons, on top of this branch. Builds on prices.")
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -354,6 +365,10 @@ class LinesBrowserTest(unittest.TestCase):
         # it fits its own box, and runs into nothing beside it
         self.assertTrue(page.eval_on_selector('.page[data-id="extra"] .kick .lname', "e => e.scrollWidth <= e.clientWidth + 1"))
 
+    def test_a_book_without_a_plan_shows_no_plan_on_the_cover(self):
+        page, _ = self.open(1280, 800)
+        self.assertEqual(page.eval_on_selector_all(".c-plan", "ps => ps.length"), 0)
+
     def test_the_end_page_tells_each_line_under_its_own_heading(self):
         page, _ = self.open(1280, 800, "end")
         self.assertEqual(page.eval_on_selector_all("#endmap .eline b", "bs => bs.map(b => b.textContent)"),
@@ -369,7 +384,8 @@ class LinesBrowserTest(unittest.TestCase):
 class DutchBrowserTest(unittest.TestCase):
     """A book written in Dutch: the page's own words are Dutch too."""
     ENGLISH = ["Next", "Back", "to decide", "to check", "Why like this", "How is it tested", "Show me the code",
-               "Behind the scenes", "The end", "Try it yourself", "Other paths", "the heart", "claim, not proven", "Who else uses this", "Cover", "Holds", "Needs work"]
+               "Behind the scenes", "The end", "Try it yourself", "Other paths", "the heart", "claim, not proven", "Who else uses this", "Cover", "Holds", "Needs work",
+               "Where in the plan", "Next step", "Builds on", "more"]
 
     @classmethod
     def setUpClass(cls):

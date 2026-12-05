@@ -86,11 +86,11 @@ class Source:
             self._diffs[path] = list(diff_lines(out, deleted=f["status"] == "D"))
         return self._diffs[path]
 
-    def changed_lines(self, path, trivial=False):
-        """The positions of a file's changed lines; imports, blank lines and lone brackets only with trivial."""
+    def changed_lines(self, path):
+        """The positions of a file's changed lines, without imports, blank lines and lone brackets."""
         if path not in self.changed:
             return set()
-        return {pos for mark, text, pos in self.diff(path) if mark != " " and (trivial or not TRIVIAL.match(text))}
+        return {pos for mark, text, pos in self.diff(path) if mark != " " and not TRIVIAL.match(text)}
 
     def text(self, path, at_base=False):
         """The file's lines now (or at the base); None when it doesn't exist there."""

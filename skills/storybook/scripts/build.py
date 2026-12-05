@@ -21,9 +21,9 @@ TEMPLATE = Path(__file__).resolve().parent.parent / "template.html"
 DATA_SLOT = "/*BOOK_DATA*/"
 
 
-def view(source, span, context=0):
+def view(source, span):
     """The code behind a span: its diff when it holds changed lines, else its lines as they are now."""
-    a, b = span.start - context, span.end + context
+    a, b = span.start, span.end
     if span.path in source.changed:
         picked = [[m, t, "" if m == "-" else pos] for m, t, pos in source.diff(span.path) if a <= pos <= b]
         if any(m != " " for m, _, _ in picked):
@@ -153,7 +153,7 @@ def render_data(book, book_dir, facts, root, source):
     on_journey = {Span.parse(r).path for p in all_pages for r in code_refs(p) if Span.parse(r)}
     found, tools = finding_cards(book_dir, all_pages, source)
     scanned = scan.per_page(all_pages, root, source, on_journey)
-    extra = {"behind": {"unshown": [], "findings": found.get("behind", [])}}
+    extra = {"behind": {"findings": found.get("behind", [])}}
     for p in all_pages:
         extra[p["id"]] = {
             "code": page_code(p, source),
@@ -162,13 +162,8 @@ def render_data(book, book_dir, facts, root, source):
             "elsewhere": scanned[p["id"]]["elsewhere"],
             "checkCode": {c["id"]: view(source, Span.parse(c["code"])) for c in p.get("checks", []) if c.get("code")},
             "findings": found.get(p["id"], []),
-            "unshown": [],
             "mark": mark(p, facts),
         }
-    for path, ranges in scan.unshown(book, facts, source).items():
-        target = home(Span(path, ranges[0][0], ranges[-1][1]), all_pages)
-        for a, b in ranges:
-            extra[target]["unshown"].append(view(source, Span(path, a, b), context=1))
     shown_files = {Span.parse(r).path for p in all_pages for r in p.get("code", []) if Span.parse(r)}
     lanes = [{"layer": layer(s), "mark": mark(s, facts)} for s in book["journey"]]
     return {**book, "extra": extra, "lanes": lanes, "tools": tools, "rules": [] if tools else scan.written_rules(root, source),
@@ -182,11 +177,11 @@ def build(book_dir, root, saved, env):
     if saved.get("commit"):
         book.setdefault("meta", saved["commit"][:7])
     found, notes = problems(book, facts, source)
+    for path, ranges in scan.unshown(book, facts, source).items():
+        if not any(f.startswith(f"{path}: ") for f in found):
+            found += [f"{path}:{a}-{b}: changed, but no page shows it and no group explains it" for a, b in ranges]
     if found:
         return found, notes
-    for path, hidden, total in scan.mostly_hidden(book, facts, source):
-        notes.append(f"{path}: {hidden} of its {total} changed lines are on no page and in no group: when they repeat "
-                     "a pattern, show it once and put the rest in a group that names the pattern")
     blob = json.dumps(render_data(book, book_dir, facts, root, source), ensure_ascii=False).replace("</", "<\\/")
     book_dir.with_suffix(".html").write_text(TEMPLATE.read_text(encoding="utf-8").replace(DATA_SLOT, blob),
                                              encoding="utf-8")

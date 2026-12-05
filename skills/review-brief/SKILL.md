@@ -61,6 +61,8 @@ This skill is for a change a reviewer can hold in their head. For a bigger chang
 - Name the "Before" and "After" columns after what is compared (`Entity` / `DTO`).
 - The plan is whatever the work belongs to: an epic, an issue with a task list, a plan file in
   the repo. Find it from the branch name, the commits, or the conversation. Do not invent one.
+- A slice plan in the conversation (the `slices` skill) counts too: a slice marked `→ own MR`
+  that is not in this MR is the ⏭️ next step, and a node in 📍.
 
 ## Rules
 

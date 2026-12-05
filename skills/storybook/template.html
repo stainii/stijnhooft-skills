@@ -227,6 +227,15 @@ h1.answer{font:700 38px/1.12 var(--sans);letter-spacing:-.02em;margin:0;max-widt
 .cmap text{font-family:var(--sans)}
 .cst{cursor:pointer}.cst:hover text.nm,.cst:focus-visible text.nm{text-decoration:underline}
 .cst:focus-visible{outline:none}.cst:focus-visible circle:first-of-type{stroke-width:10}
+/* where the change sits in the plan: done, this change, the next steps, the rest in one node */
+.c-plan{margin-top:28px}
+.pstrip{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 0}
+.pl{font-size:13px;font-weight:600;border-radius:999px;padding:3px 11px;border:1.5px solid var(--line);color:var(--soft)}
+.pl+.pl{margin-left:24px;position:relative}.pl+.pl::before{content:'→';position:absolute;left:-19px;color:var(--mute);font-weight:400}
+.pl a{color:inherit}.pl.done{background:var(--good-bg);border-color:transparent;color:var(--good)}
+.pl.this{background:var(--accent);border-color:var(--accent);color:var(--on-c)}.pl.next{border-color:var(--ink);color:var(--ink)}
+.pl.later{border-style:dashed;color:var(--mute)}
+.pnext{margin:8px 0 0;font-size:14px;color:var(--soft)}.pnext b{color:var(--ink)}
 .c-lines{margin:12px 0 0;padding-left:22px;font-size:15.5px;color:var(--soft);max-width:70ch}.c-lines li{margin:4px 0}.c-lines a{color:var(--ink);font-weight:700;margin-right:4px}
 .kick .lname{font-weight:700;color:var(--ink);white-space:nowrap}
 .cell.line-start{padding-left:34px}
@@ -244,7 +253,6 @@ h1.answer{font:700 38px/1.12 var(--sans);letter-spacing:-.02em;margin:0;max-widt
 details.users summary .tc,.tests summary .tc,.f-code summary .tc{font-size:12px;color:var(--mute);margin-left:6px;font-weight:400}
 .ul{list-style:none;padding:0;margin:6px 0 0}.ul li{font-size:13px;color:var(--soft);padding:3px 0}
 .ul details{border:0;padding:0;margin:2px 0 0}.ul details summary{font-size:12px;font-weight:500}
-details.unflagged summary{color:var(--ink)}
 .proof{font-size:12px;color:var(--good);font-weight:600}.claim{font-size:12px;color:var(--warn);font-weight:700}
 .heart{white-space:nowrap;display:inline-block;font-size:12px;font-weight:500;color:var(--soft);border:1px solid var(--c,var(--accent));border-radius:999px;padding:2px 9px;vertical-align:5px}
 .tests summary .tc{font-size:12px;color:var(--mute);margin-left:6px}
@@ -314,11 +322,10 @@ const WORDS_OF = {
     names: names => `The names: ${names}.`, onPage: link => `On ${link}:`, files: n => `${n} files`,
     renamed: 'renamed', followRename: (n, pairs) => `${n} test${n === 1 ? '' : 's'} only follow${n === 1 ? 's' : ''} the rename ${pairs}`,
     newTests: n => n === 1 ? 'new test' : 'new tests', comments: 'comments only',
-    unshownFold: n => `Not shown on any page · ${n} part${n > 1 ? 's' : ''}`,
-    unshownText: 'This changed code is on no page. Nobody explains it. Read it yourself.',
     heart: '❤ the heart', noLonger: 'This path no longer passes:', showCode: 'Show me the code', code: 'code',
     problem: 'The problem', otherPaths: 'Other paths', otherPathsCover: 'Other paths:', toHeart: 'Ride to the heart →', unchanged: 'unchanged',
     beforeNow: 'Before and now',
+    plan: 'Where in the plan', nextStep: 'Next step', buildsOn: b => `Builds on ${b}.`, more: n => `+${n} more`,
     whyRecords: 'There is no session transcript. The <i>why</i> comes from the records: ADRs, commits, the ticket. ',
     whySession: 'The <i>why</i> comes from the session. ',
     claimNote: label => `A statement without proof has the label ${label}.`,
@@ -350,11 +357,10 @@ const WORDS_OF = {
     names: names => `De namen: ${names}.`, onPage: link => `Op ${link}:`, files: n => `${n} bestanden`,
     renamed: 'hernoemd', followRename: (n, pairs) => `${n} test${n === 1 ? ' volgt' : 's volgen'} alleen de nieuwe naam ${pairs}`,
     newTests: n => n === 1 ? 'nieuwe test' : 'nieuwe tests', comments: 'alleen commentaar',
-    unshownFold: n => `Op geen enkele pagina · ${n} ${n > 1 ? 'stukken' : 'stuk'}`,
-    unshownText: 'Deze gewijzigde code staat op geen pagina. Niemand legt haar uit. Lees haar zelf.',
     heart: '❤ het hart', noLonger: 'Dit pad komt hier niet meer langs:', showCode: 'Laat de code zien', code: 'code',
     problem: 'Het probleem', otherPaths: 'Andere paden', otherPathsCover: 'Andere paden:', toHeart: 'Naar het hart →', unchanged: 'ongewijzigd',
     beforeNow: 'Vroeger en nu',
+    plan: 'Waar in het plan', nextStep: 'Volgende stap', buildsOn: b => `Bouwt verder op ${b}.`, more: n => `+${n} meer`,
     whyRecords: 'Er is geen transcript van een sessie. Het <i>waarom</i> komt uit de verslagen: ADR’s, commits, het ticket. ',
     whySession: 'Het <i>waarom</i> komt uit de sessie. ',
     claimNote: label => `Een uitspraak zonder bewijs krijgt het label ${label}.`,
@@ -520,8 +526,6 @@ function users(p, x) {
   Object.entries(away).forEach(([pid, fs]) => inner += `<p>${TXT.onPage(`<a href="#${esc(pid)}">${esc(labelOf(pid))}</a>`)}</p><ul class="ul">${byFolder(fs, short)}</ul>`);
   return `<details class="users"><summary>${TXT.whoElse}<span class="tc">· ${list.length ? TXT.outside(list.length) : TXT.nobody}</span></summary>${inner}</details>`;
 }
-const unshown = x => x.unshown && x.unshown.length ? fold(TXT.unshownFold(x.unshown.length),
-  `<p class="mute">${TXT.unshownText}</p>` + x.unshown.map(code).join(''), 'unflagged') : '';
 
 function page(p) {
   const x = X[p.id], b = branchOfPage[p.id], layer = laneOf[p.id] || (b && laneOf[b.from]);
@@ -536,9 +540,20 @@ function page(p) {
   if (p.contract) h += `<div class="contract"><div class="lbl">${md(p.contract.label)}</div>${(p.contract.before || []).map(l => `<code class="d">${esc(l)}</code>`).join('')}${p.contract.after.map(l => `<code class="a">${esc(l)}</code>`).join('')}</div>`;
   const add = lineCount(x.code, '+'), del = lineCount(x.code, '-');
   h += fold(TXT.showCode + (add || del ? `<span class="tc">· <span class="add-n">+${add}</span> <span class="del-n">−${del}</span></span>` : ''), x.code.map(code).join(''), 'f-code');
-  h += tests(p, x) + why(p.why) + users(p, x) + unshown(x);
+  h += tests(p, x) + why(p.why) + users(p, x);
   h += (p.checks || []).map(c => check(c, x.checkCode[c.id])).join('') + x.findings.map(f => check(f, f.view)).join('');
   return h + '</section>';
+}
+/* The plan this change is one step of: the done items, this change, the next ones, and the rest folded into one node. */
+function plan(p) {
+  if (!p || !(p.items || []).length) return '';
+  const name = i => /^https?:\/\//.test(i.link || '') ? `<a href="${esc(i.link)}">${esc(i.name)}</a>` : esc(i.name);
+  const item = i => `<li class="pl ${esc(i.state)}"${i.state === 'this' ? ' aria-current="step"' : ''}>${i.state === 'done' ? '✓ ' : ''}${name(i)}</li>`;
+  const later = p.items.filter(i => i.state === 'later').length;
+  const tail = [p.next ? `<b>${TXT.nextStep}:</b> ${md(p.next)}` : '', p.stacksOn ? TXT.buildsOn(`<code>${esc(p.stacksOn)}</code>`) : ''].filter(Boolean).join(' ');
+  return `<nav class="c-plan" aria-label="${TXT.plan}"><p class="kick"><span>${TXT.plan}</span></p><ol class="pstrip">` +
+    p.items.filter(i => i.state !== 'later').map(item).join('') + (later ? `<li class="pl later">${TXT.more(later)}</li>` : '') +
+    `</ol>${tail ? `<p class="pnext">${tail}</p>` : ''}</nav>`;
 }
 function cover() {
   const c = D.cover;
@@ -551,7 +566,7 @@ function cover() {
     `<div class="c-legend"><span>${badge('decide')}${TXT.decide}</span><span>${badge('fix')}${TXT.fix}</span><span>${badge('check')}${TXT.check}</span><span><i style="border:2px dashed var(--mute)"></i>${TXT.unchanged}</span></div>`;
   h += '</div><div class="c-scene">';
   if (c.answer) h += `<p class="kick"><span>${TXT.beforeNow}</span></p>`;
-  h += `<p class="sub">${md(c.text)}</p>` + pictures(c.pictures);
+  h += `<p class="sub">${md(c.text)}</p>` + pictures(c.pictures) + plan(D.plan);
   h += `<p class="src">` + (D.why === 'records' ? TXT.whyRecords : TXT.whySession)
     + TXT.claimNote(`<span class="claim">${TXT.proofClaim}</span>`) + '</p>';
   if (D.tools.length) h += `<p class="src">${TXT.tools(D.tools.map(t => `<b>${esc(t.tool)}</b> (${esc(t.checked) || TXT.noScope}, ${TXT.findings(t.count)})`).join('; '))}</p>`;
@@ -643,7 +658,7 @@ function behind() {
   const t = D.totals, x = X.behind;
   let h = `<section class="page" data-id="behind"><p class="kick"><span>${TXT.behind}</span></p><h1>${TXT.behindTitle}</h1><p class="sub">${TXT.behindSub(t.files, t.shown)}</p>`;
   h += `<div class="groups">${(D.groups || []).map(g => `<div class="grp"><b>${md(g.name)}</b><span>${md(g.text)}</span></div>`).join('')}</div>`;
-  h += unshown(x) + x.findings.map(f => check(f, f.view)).join('');
+  h += x.findings.map(f => check(f, f.view)).join('');
   return h + '</section>';
 }
 function end() {

@@ -62,8 +62,18 @@ the commit messages, and name the source. A decision the code shows but no recor
 yours to invent: write what the code does, mark it a *claim*, and add a review point that asks the
 user why. Set `why` in `book.json` to `"records"` in that case.
 
+Then the plan, if there is one: is this change one step of something bigger? Look in each of these:
+
+- the branch name and the commits;
+- the ticket: an epic, a task list, a parent issue;
+- a plan file in the repo;
+- the conversation.
+
+When you find one, you write it as `plan` in step 4. With `--against <branch>`, set `stacksOn` to
+that branch. Never invent a plan: no plan found, no `plan`.
+
 Done when you can name, for every read-tier file, the step of the journey it belongs to, or why it
-belongs to none.
+belongs to none, and you looked for a plan in each place above.
 
 ## 3. Find the journey
 
@@ -97,7 +107,7 @@ from.
 Verify every step against the code (`grep` the caller for the callee) before you write it down. A
 step you could not confirm says so.
 
-Done when every read-tier file is on a page, in a group, or named as code no page shows.
+Done when every read-tier file is on a page or in a group.
 
 ## 4. Write book.json
 
@@ -123,6 +133,8 @@ English and leave `lang` out. Then write `book.json` with your file-write tool, 
   more, such as an ADR: `"ADR-0022 · d7964ca"`.
 - The **cover**: the problem as the user saw it, the change in one sentence (`answer`), and the
   user's example as a before and a now picture.
+- The **plan**, when step 2 found one: each item in plan order, with its state. Give an item its
+  link where the plan has one. `next` names the next step in one sentence.
 - **News** (new or renamed things), **groups** (files, or `path:from-to` parts of a file, that no
   page shows, and what they do), and the **retell**.
 - **Try it** (`tryIt`): how the reviewer tries the change by hand. Write the scenarios from the
@@ -150,15 +162,16 @@ truncated one (`head`): the "unshown" ranges are the part you must not miss.
   name without your help.
 - A behaviour with no test goes in `untested`, pinned to its review point when it has one.
 - Read each part of the code no page shows. Put it on a page when it belongs to the journey.
-- A **repeated pattern** (one function per sub-type, one mapping per field) is never left to the
-  "not shown" list: the reviewer then sees one example and wonders where the rest went. Show the
-  piece that carries the decision on the page. Put the rest in a group (`path:from-to`) that
-  names the pattern: "One `toByteArray()` per sub-type, the same shape as on page X". When the
-  copies differ in a way that matters, add a review point instead.
-- The rest stays: the book shows it as "not shown on any page", so the reviewer reads it.
+- A **repeated pattern** (one function per sub-type, one mapping per field): show the piece that
+  carries the decision on the page. Put the rest in a group (`path:from-to`) that names the
+  pattern: "One `toByteArray()` per sub-type, the same shape as on page X". When the copies
+  differ in a way that matters, add a review point instead.
+- Every other part goes in a group of its own: `path:from-to`, and one sentence on what it is.
+  `build.py` stops on changed code that no page shows and no group explains. Never write one
+  group for all of it: each group names one thing the reviewer can check.
 
-Done when every page has its tests or its gaps, every stop is in the right lane, and you have read
-each part of the code no page shows.
+Done when every page has its tests or its gaps, every stop is in the right lane, and every part of
+the code no page shows is on a page or in a group.
 
 ## 6. Build
 
@@ -166,15 +179,13 @@ When `*.findings.json` files sit in the book's folder, read [FINDINGS.md](FINDIN
 
 Run `build.py .claude/storybooks/<name>`. A first line `warning: book built against <sha>, head is now
 <sha>` means a commit landed since `gather.py` ran: a rename or moved code makes the line ranges
-wrong without a problem to show it. Run `gather.py` again and check every page's code. Then it prints `ok <path>`, or one problem per line: a changed
-file no page shows and no group explains, a reference past the end of its file, a "Why" with no
+wrong without a problem to show it. Run `gather.py` again and check every page's code. Then it prints `ok <path>`, or one problem per line: changed
+code no page shows and no group explains (a file, or a range in it), a reference past the end of its file, a "Why" with no
 proof and no claim mark, a review point without its decision, a retell longer than four
 sentences, page code in a changed file that holds none of its changed lines (the problem names where the
 change is), a scenario to try by hand without its `do` or `expect`, or with a page that does not exist. Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
 a page whose code names none of its symbols in any entry (probably the wrong lines: a field or
-setter beside the method that names one is fine), a file a page shows whose changed lines are mostly
-on no page and in no group (probably a pattern shown once: see step 5), and last, each sentence over
-20 words. Fix it when the page reads better for it.
+setter beside the method that names one is fine), and last, each sentence over 20 words. Fix it when the page reads better for it.
 
 Done when `build.py` prints `ok`.
 

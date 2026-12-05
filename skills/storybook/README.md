@@ -20,7 +20,8 @@ One web page per session or branch, which you read page by page:
 </picture>
 
 - **The cover**: the change in one sentence, the journey drawn as a metro map, and the problem
-  as a before and a now picture.
+  as a before and a now picture. When the change is one step of a bigger plan, a strip shows
+  where it sits, and the next step.
 - **New in this book**: the new and renamed things you will meet.
 - **The journey**: one page per step, written as *Given*, *When*, *Then*. It starts at an entry
   point (an endpoint, a command, a scheduled job, an event, a tap in the app) and follows the code
@@ -44,7 +45,6 @@ each page you can open:
 - **Why like this?**: the reason for each decision, who took it, and the alternatives.
 - **Who else uses this**: other code that uses the same names, per folder. That is where a change
   can break something far away.
-- **Not shown on any page**: changed code the story does not explain. Read it yourself.
 
 <table>
 <tr><td width="30%"><b>Show me the code</b><br>The changed lines, each piece with why it is on this page.</td><td>
