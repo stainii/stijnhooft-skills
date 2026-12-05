@@ -137,6 +137,10 @@ English and leave `lang` out. Then write `book.json` with your file-write tool, 
   link where the plan has one. `next` names the next step in one sentence.
 - **News** (new or renamed things), **groups** (files, or `path:from-to` parts of a file, that no
   page shows, and what they do), and the **retell**.
+- **Try it** (`tryIt`): how the reviewer tries the change by hand. Write the scenarios from the
+  cover's before and now pictures, so the reviewer sees the problem go away: what to do, and what
+  they then see. Link each one to the page where it starts. A change nobody can try by hand (a
+  refactor, a build script) has no `tryIt`.
 
 Never write a line range you did not take from the diff or from reading that file. A guessed range
 is a bug: `build.py` stops when a page's code in a changed file holds none of its changed lines.
@@ -179,7 +183,7 @@ wrong without a problem to show it. Run `gather.py` again and check every page's
 code no page shows and no group explains (a file, or a range in it), a reference past the end of its file, a "Why" with no
 proof and no claim mark, a review point without its decision, a retell longer than four
 sentences, page code in a changed file that holds none of its changed lines (the problem names where the
-change is). Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
+change is), a scenario to try by hand without its `do` or `expect`, or with a page that does not exist. Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
 a page whose code names none of its symbols in any entry (probably the wrong lines: a field or
 setter beside the method that names one is fine), and last, each sentence over 20 words. Fix it when the page reads better for it.
 
