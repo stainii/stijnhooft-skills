@@ -31,6 +31,14 @@ interface Book {
   groups?: { name: string; match: string[]; text: Text }[]; // "Behind the scenes": files no page shows (globs, ** ok),
                                  // or a Ref for part of a file: "src/Big.kt:77-123"
   retell: Text;                  // the last page: four sentences or fewer; with lines, two per line
+  tryIt?: TryIt[];               // the last page: how the reviewer tries the change by hand. Left out: no "Try it yourself"
+}
+
+// One scenario the reviewer tries by hand, from the cover's before and now: they see the problem go away.
+interface TryIt {
+  do: Text;                      // the steps, in one line: "Close the task on 15 April, and wait for the next round."
+  expect: Text;                  // what the reviewer then sees, as a fact: "The task comes back on 15 May."
+  page?: Id;                     // the page where the scenario starts: the last page links to it
 }
 
 // Where the change sits in a bigger plan: an epic, an issue with a task list, a plan file. Found, never invented.
