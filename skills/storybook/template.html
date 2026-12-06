@@ -182,6 +182,14 @@ details ul{padding-left:18px;margin:6px 0}
 .tally{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 14px;font-size:14px}
 .tally>span{color:var(--soft)}
 .retell{font:18px/1.6 var(--serif);margin:6px 0 20px;max-width:60ch}
+/* the end page: how to try the change by hand, one scenario per row */
+.tryit{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:22px 0 0;max-width:70ch}
+.tryit b.th{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.tryit ol{margin:6px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+.tryit li{font-size:14px;color:var(--ink)}
+.tryit .texp{display:block;color:var(--good);font-weight:600}
+.tryit .texp::before{content:"→ "}
+.tryit a{font-size:12.5px;color:var(--mute);margin-left:4px}
 nav.pager{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;align-items:center;gap:16px;padding:8px;font-size:13px;color:var(--mute)}
 nav.pager button{font:500 14px var(--sans);padding:6px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 nav.pager #next{border-color:var(--ink)}
@@ -219,6 +227,15 @@ h1.answer{font:700 38px/1.12 var(--sans);letter-spacing:-.02em;margin:0;max-widt
 .cmap text{font-family:var(--sans)}
 .cst{cursor:pointer}.cst:hover text.nm,.cst:focus-visible text.nm{text-decoration:underline}
 .cst:focus-visible{outline:none}.cst:focus-visible circle:first-of-type{stroke-width:10}
+/* where the change sits in the plan: done, this change, the next steps, the rest in one node */
+.c-plan{margin-top:28px}
+.pstrip{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 0}
+.pl{font-size:13px;font-weight:600;border-radius:999px;padding:3px 11px;border:1.5px solid var(--line);color:var(--soft)}
+.pl+.pl{margin-left:24px;position:relative}.pl+.pl::before{content:'→';position:absolute;left:-19px;color:var(--mute);font-weight:400}
+.pl a{color:inherit}.pl.done{background:var(--good-bg);border-color:transparent;color:var(--good)}
+.pl.this{background:var(--accent);border-color:var(--accent);color:var(--on-c)}.pl.next{border-color:var(--ink);color:var(--ink)}
+.pl.later{border-style:dashed;color:var(--mute)}
+.pnext{margin:8px 0 0;font-size:14px;color:var(--soft)}.pnext b{color:var(--ink)}
 .c-lines{margin:12px 0 0;padding-left:22px;font-size:15.5px;color:var(--soft);max-width:70ch}.c-lines li{margin:4px 0}.c-lines a{color:var(--ink);font-weight:700;margin-right:4px}
 .kick .lname{font-weight:700;color:var(--ink);white-space:nowrap}
 .cell.line-start{padding-left:34px}
@@ -308,6 +325,7 @@ const WORDS_OF = {
     heart: '❤ the heart', noLonger: 'This path no longer passes:', showCode: 'Show me the code', code: 'code',
     problem: 'The problem', otherPaths: 'Other paths', otherPathsCover: 'Other paths:', toHeart: 'Ride to the heart →', unchanged: 'unchanged',
     beforeNow: 'Before and now',
+    plan: 'Where in the plan', nextStep: 'Next step', buildsOn: b => `Builds on ${b}.`, more: n => `+${n} more`,
     whyRecords: 'There is no session transcript. The <i>why</i> comes from the records: ADRs, commits, the ticket. ',
     whySession: 'The <i>why</i> comes from the session. ',
     claimNote: label => `A statement without proof has the label ${label}.`,
@@ -321,6 +339,7 @@ const WORDS_OF = {
     behind: 'Behind the scenes', behindTitle: 'The files the journey does not show',
     behindSub: (all, shown) => `This change has ${all} files. The journey shows ${shown}. The others are part of the change too, so check them. Each group says what its files do.`,
     theEnd: 'The end', endTitle: 'The whole story on one page', cover: 'Cover',
+    tryIt: 'Try it yourself', startsOn: label => `starts on ${label}`,
     mark: {added: 'new', changed: 'changed', same: 'unchanged', removed: 'removed'},
     posBranch: (i, n) => `branch · page ${i} of ${n}`, pos: (i, n) => `page ${i} of ${n}`,
     toLight: 'Switch to light mode', toDark: 'Switch to dark mode',
@@ -341,6 +360,7 @@ const WORDS_OF = {
     heart: '❤ het hart', noLonger: 'Dit pad komt hier niet meer langs:', showCode: 'Laat de code zien', code: 'code',
     problem: 'Het probleem', otherPaths: 'Andere paden', otherPathsCover: 'Andere paden:', toHeart: 'Naar het hart →', unchanged: 'ongewijzigd',
     beforeNow: 'Vroeger en nu',
+    plan: 'Waar in het plan', nextStep: 'Volgende stap', buildsOn: b => `Bouwt verder op ${b}.`, more: n => `+${n} meer`,
     whyRecords: 'Er is geen transcript van een sessie. Het <i>waarom</i> komt uit de verslagen: ADR’s, commits, het ticket. ',
     whySession: 'Het <i>waarom</i> komt uit de sessie. ',
     claimNote: label => `Een uitspraak zonder bewijs krijgt het label ${label}.`,
@@ -354,6 +374,7 @@ const WORDS_OF = {
     behind: 'Achter de schermen', behindTitle: 'De bestanden buiten de route',
     behindSub: (all, shown) => `Deze wijziging heeft ${all} bestanden. Daarvan liggen er ${shown} op de route. De andere horen ook bij de wijziging, dus kijk ze na. Elke groep zegt wat haar bestanden doen.`,
     theEnd: 'Het einde', endTitle: 'Het hele verhaal op één pagina', cover: 'Omslag',
+    tryIt: 'Probeer het zelf', startsOn: label => `begint op ${label}`,
     mark: {added: 'nieuw', changed: 'gewijzigd', same: 'ongewijzigd', removed: 'verwijderd'},
     posBranch: (i, n) => `zijpad · pagina ${i} van ${n}`, pos: (i, n) => `pagina ${i} van ${n}`,
     toLight: 'Naar lichte modus', toDark: 'Naar donkere modus',
@@ -523,6 +544,17 @@ function page(p) {
   h += (p.checks || []).map(c => check(c, x.checkCode[c.id])).join('') + x.findings.map(f => check(f, f.view)).join('');
   return h + '</section>';
 }
+/* The plan this change is one step of: the done items, this change, the next ones, and the rest folded into one node. */
+function plan(p) {
+  if (!p || !(p.items || []).length) return '';
+  const name = i => /^https?:\/\//.test(i.link || '') ? `<a href="${esc(i.link)}">${esc(i.name)}</a>` : esc(i.name);
+  const item = i => `<li class="pl ${esc(i.state)}"${i.state === 'this' ? ' aria-current="step"' : ''}>${i.state === 'done' ? '✓ ' : ''}${name(i)}</li>`;
+  const later = p.items.filter(i => i.state === 'later').length;
+  const tail = [p.next ? `<b>${TXT.nextStep}:</b> ${md(p.next)}` : '', p.stacksOn ? TXT.buildsOn(`<code>${esc(p.stacksOn)}</code>`) : ''].filter(Boolean).join(' ');
+  return `<nav class="c-plan" aria-label="${TXT.plan}"><p class="kick"><span>${TXT.plan}</span></p><ol class="pstrip">` +
+    p.items.filter(i => i.state !== 'later').map(item).join('') + (later ? `<li class="pl later">${TXT.more(later)}</li>` : '') +
+    `</ol>${tail ? `<p class="pnext">${tail}</p>` : ''}</nav>`;
+}
 function cover() {
   const c = D.cover;
   let h = `<section class="page cover" data-id="cover"><div class="c-head"><div class="c-t">` +
@@ -534,7 +566,7 @@ function cover() {
     `<div class="c-legend"><span>${badge('decide')}${TXT.decide}</span><span>${badge('fix')}${TXT.fix}</span><span>${badge('check')}${TXT.check}</span><span><i style="border:2px dashed var(--mute)"></i>${TXT.unchanged}</span></div>`;
   h += '</div><div class="c-scene">';
   if (c.answer) h += `<p class="kick"><span>${TXT.beforeNow}</span></p>`;
-  h += `<p class="sub">${md(c.text)}</p>` + pictures(c.pictures);
+  h += `<p class="sub">${md(c.text)}</p>` + pictures(c.pictures) + plan(D.plan);
   h += `<p class="src">` + (D.why === 'records' ? TXT.whyRecords : TXT.whySession)
     + TXT.claimNote(`<span class="claim">${TXT.proofClaim}</span>`) + '</p>';
   if (D.tools.length) h += `<p class="src">${TXT.tools(D.tools.map(t => `<b>${esc(t.tool)}</b> (${esc(t.checked) || TXT.noScope}, ${TXT.findings(t.count)})`).join('; '))}</p>`;
@@ -630,7 +662,14 @@ function behind() {
   return h + '</section>';
 }
 function end() {
-  return `<section class="page" data-id="end"><p class="kick"><span>${TXT.theEnd}</span></p><h1>${TXT.endTitle}</h1><p class="retell">${md(D.retell)}</p><div class="tally" id="tally"></div><div class="endmap" id="endmap"></div></section>`;
+  return `<section class="page" data-id="end"><p class="kick"><span>${TXT.theEnd}</span></p><h1>${TXT.endTitle}</h1><p class="retell">${md(D.retell)}</p><div class="tally" id="tally"></div><div class="endmap" id="endmap"></div>${tryIt()}</section>`;
+}
+/* How the reviewer tries the change by hand: what to do, and what they then see. */
+function tryIt() {
+  if (!(D.tryIt || []).length) return '';
+  return `<div class="tryit" id="tryit"><b class="th">${TXT.tryIt}</b><ol>` + D.tryIt.map(t => `<li><span class="tdo">${md(t.do)}</span>` +
+    (t.page ? `<a href="#${t.page}" data-go="${t.page}">${esc(TXT.startsOn(labelOf(t.page)))}</a>` : '') +
+    `<span class="texp">${md(t.expect)}</span></li>`).join('') + '</ol></div>';
 }
 document.getElementById('t').textContent = D.title;
 document.getElementById('meta').textContent = D.meta || '';

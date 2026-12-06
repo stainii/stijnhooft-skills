@@ -20,7 +20,8 @@ One web page per session or branch, which you read page by page:
 </picture>
 
 - **The cover**: the change in one sentence, the journey drawn as a metro map, and the problem
-  as a before and a now picture.
+  as a before and a now picture. When the change is one step of a bigger plan, a strip shows
+  where it sits, and the next step.
 - **New in this book**: the new and renamed things you will meet.
 - **The journey**: one page per step, written as *Given*, *When*, *Then*. It starts at an entry
   point (an endpoint, a command, a scheduled job, an event, a tap in the app) and follows the code
@@ -30,7 +31,8 @@ One web page per session or branch, which you read page by page:
 - **Lines**: a change with journeys that never meet gets one line per journey, side by side on
   the same map, each with its own answer and heart. Three lines or more ask whether to split it.
 - **Behind the scenes**: the files the journey does not show, in groups that say what they do. They are part of the change, so you check them too.
-- **The end**: the whole journey on one page, with all review points.
+- **The end**: the whole journey on one page, with all review points, and how to try the change by
+  hand.
 
 Each page is mostly a picture: before and now side by side, a timeline, the user's screen. The
 text is short, in Simplified Technical English, with the words your project already uses. Under

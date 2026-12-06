@@ -62,8 +62,18 @@ the commit messages, and name the source. A decision the code shows but no recor
 yours to invent: write what the code does, mark it a *claim*, and add a review point that asks the
 user why. Set `why` in `book.json` to `"records"` in that case.
 
+Then the plan, if there is one: is this change one step of something bigger? Look in each of these:
+
+- the branch name and the commits;
+- the ticket: an epic, a task list, a parent issue;
+- a plan file in the repo;
+- the conversation.
+
+When you find one, you write it as `plan` in step 4. With `--against <branch>`, set `stacksOn` to
+that branch. Never invent a plan: no plan found, no `plan`.
+
 Done when you can name, for every read-tier file, the step of the journey it belongs to, or why it
-belongs to none.
+belongs to none, and you looked for a plan in each place above.
 
 ## 3. Find the journey
 
@@ -123,8 +133,14 @@ English and leave `lang` out. Then write `book.json` with your file-write tool, 
   more, such as an ADR: `"ADR-0022 · d7964ca"`.
 - The **cover**: the problem as the user saw it, the change in one sentence (`answer`), and the
   user's example as a before and a now picture.
+- The **plan**, when step 2 found one: each item in plan order, with its state. Give an item its
+  link where the plan has one. `next` names the next step in one sentence.
 - **News** (new or renamed things), **groups** (files, or `path:from-to` parts of a file, that no
   page shows, and what they do), and the **retell**.
+- **Try it** (`tryIt`): how the reviewer tries the change by hand. Write the scenarios from the
+  cover's before and now pictures, so the reviewer sees the problem go away: what to do, and what
+  they then see. Link each one to the page where it starts. A change nobody can try by hand (a
+  refactor, a build script) has no `tryIt`.
 
 Never write a line range you did not take from the diff or from reading that file. A guessed range
 is a bug: `build.py` stops when a page's code in a changed file holds none of its changed lines.
@@ -167,7 +183,7 @@ wrong without a problem to show it. Run `gather.py` again and check every page's
 code no page shows and no group explains (a file, or a range in it), a reference past the end of its file, a "Why" with no
 proof and no claim mark, a review point without its decision, a retell longer than four
 sentences, page code in a changed file that holds none of its changed lines (the problem names where the
-change is). Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
+change is), a scenario to try by hand without its `do` or `expect`, or with a page that does not exist. Fix each and run it again. A line starting with `note:` is a guideline the book breaks:
 a page whose code names none of its symbols in any entry (probably the wrong lines: a field or
 setter beside the method that names one is fine), and last, each sentence over 20 words. Fix it when the page reads better for it.
 

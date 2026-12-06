@@ -294,6 +294,16 @@ class StorybookTest(unittest.TestCase):
         self.assertBuilds(self.build(book(lang="nl")))
         self.assertEqual(page_data(self.repo)["lang"], "nl")
 
+    def test_a_scenario_to_try_by_hand_needs_what_to_do_and_what_to_expect(self):
+        r = self.build(book(tryIt=[{"do": "Order for 200 euro."}]))
+
+        self.assertProblem(r, "tryIt 1: no expect: say what the reviewer sees")
+
+    def test_a_scenario_to_try_by_hand_starts_on_a_page_that_exists(self):
+        r = self.build(book(tryIt=[{"do": "Order for 200 euro.", "expect": "You pay 190 euro.", "page": "nowhere"}]))
+
+        self.assertProblem(r, "tryIt 1: page 'nowhere' is not a page")
+
     def test_a_branch_must_fork_from_a_page(self):
         branch = {"id": "b", "from": "nowhere", "label": "Small order", "pages": [
             {"id": "small", "g": "When", "label": "Small", "title": "A small order", "code": [f"{ORDER}:11-11"]}]}
@@ -340,6 +350,37 @@ class StorybookTest(unittest.TestCase):
 
         self.assertBuilds(r)
         self.assertIn("note: cover: the answer has more than one sentence", r.stdout)
+
+    # --- where the change sits in the plan
+
+    def test_a_plan_reaches_the_page(self):
+        plan = {"items": [{"name": "Prices", "state": "done"}, {"name": "Discount", "state": "this"},
+                          {"name": "Coupons", "state": "next"}], "next": "Coupons, on top of this branch."}
+
+        self.assertBuilds(self.build(book(plan=plan)))
+        self.assertEqual(page_data(self.repo)["plan"], plan)
+
+    def test_a_plan_must_mark_exactly_one_item_as_this_change(self):
+        for states in (["done", "next"], ["this", "this"]):
+            with self.subTest(states=states):
+                plan = {"items": [{"name": f"Step {i}", "state": s} for i, s in enumerate(states)]}
+                self.assertProblem(self.build(book(plan=plan)), 'plan: mark exactly one item "state": "this"')
+
+    def test_a_plan_item_with_an_unknown_state_stops_the_build(self):
+        plan = {"items": [{"name": "Discount", "state": "this"}, {"name": "Coupons", "state": "soon"}]}
+
+        self.assertProblem(self.build(book(plan=plan)),
+                           "plan item 'Coupons': state 'soon': use one of done, this, next, later")
+
+    def test_a_plan_item_without_a_name_stops_the_build(self):
+        plan = {"items": [{"name": "Discount", "state": "this"}, {"state": "next"}]}
+
+        self.assertProblem(self.build(book(plan=plan)), "plan item: no name")
+
+    def test_a_plan_link_must_be_a_web_address(self):
+        plan = {"items": [{"name": "Discount", "state": "this", "link": "javascript:alert(1)"}]}
+
+        self.assertProblem(self.build(book(plan=plan)), "plan item 'Discount': link 'javascript:alert(1)': give an http(s) address")
 
     # --- the journey map
 
@@ -561,7 +602,7 @@ class StorybookTest(unittest.TestCase):
         r = self.build(data)
 
         self.assertIn("note: page discount: a sentence of 27 words", r.stdout)
-        self.assertIn("note: cover, news, groups or retell: a sentence of 21 words", r.stdout)
+        self.assertIn("note: cover, news, groups, tryIt or retell: a sentence of 21 words", r.stdout)
 
     def test_a_book_without_notes_says_so(self):
         r = self.build(book())

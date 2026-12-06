@@ -89,6 +89,9 @@ These two pages are where a reader decides to start, and what they remember.
   answer says what they share, or is left out.
 - The **retelling** on the last page is at most four sentences, or two per line in a book with
   lines. A reviewer reads it out to a colleague in 30 seconds.
+- **Try it yourself** on the last page: one scenario per entry. `do` gives the steps in one line,
+  as the user takes them: "Close the task on 15 April." `expect` is a fact the reviewer can see:
+  "The task comes back on 15 May." Not "It works", not "The date is correct".
 
 ## The labels in Dutch
 
@@ -114,3 +117,4 @@ Every text on every page passes all of these:
   and ends on the reviewer's decision.
 - Each piece of code says, in one sentence, why it is on its page, not what its lines contain.
 - The cover's answer is one sentence. The retelling has four sentences or fewer.
+- Each scenario to try by hand ends on a fact the reviewer can see, not "It works".

@@ -6,7 +6,9 @@ from source import Span, ranges
 
 REQUIRED = ["title", "why", "cover", "retell"]
 LANGS = {"en", "nl"}  # the languages template.html has its own words in
+PLAN_STATES = ["done", "this", "next", "later"]
 RESERVED = {"cover", "new", "behind", "end"}  # the pages every book has; a page, branch or review point with one of these ids is lost
+TRY_IT = {"do": "say what the reviewer does", "expect": "say what the reviewer sees"}  # each scenario needs both
 SENTENCE = re.compile(r"[^.!?]+[.!?]+(?=\s|$)")
 LONG_SENTENCE = 20  # WRITING.md
 WORDS = {4: "four", 6: "six", 8: "eight", 10: "ten"}
@@ -167,6 +169,8 @@ def problems(book, facts, source):
 
     if book.get("lang", "en") not in LANGS:
         out.append(f"lang: {book['lang']!r}: use one of {', '.join(sorted(LANGS))}")
+    if "plan" in book:
+        _plan(book["plan"], out)
 
     all_pages = pages(book)
     ids = [p.get("id") for p in all_pages] + [b.get("id") for b in book.get("branches", [])]
@@ -228,10 +232,18 @@ def problems(book, facts, source):
             notes.append(f"{where}: the line under the title has more than two sentences")
         _long(prose(p), where, notes)
 
+    for n, t in enumerate(book.get("tryIt", []), 1):
+        for k, hint in TRY_IT.items():
+            if not t.get(k):
+                out.append(f"tryIt {n}: no {k}: {hint}")
+        if t.get("page") and t["page"] not in page_ids:
+            out.append(f"tryIt {n}: page {t['page']!r} is not a page")
+
     cover = book["cover"]
-    _long([cover.get("title"), cover.get("text"), cover.get("answer"), book["retell"]]
+    _long([cover.get("title"), cover.get("text"), cover.get("answer"), (book.get("plan") or {}).get("next"), book["retell"]]
           + [n.get("text") for n in book.get("news", [])] + [g.get("text") for g in book.get("groups", [])]
-          + [line.get("answer") for line in book.get("lines", [])], "cover, news, groups or retell", notes)
+          + [t.get(k) for t in book.get("tryIt", []) for k in TRY_IT]
+          + [line.get("answer") for line in book.get("lines", [])], "cover, news, groups, tryIt or retell", notes)
     if len(sentences(book["cover"].get("answer"))) > 1:
         notes.append("cover: the answer has more than one sentence")
     most = max(4, 2 * len(book["lines"])) if book.get("multi") else 4
@@ -281,6 +293,22 @@ def _long(texts, where, notes):
         for s in sentences(text if isinstance(text, str) else None):
             if len(s.split()) > LONG_SENTENCE:
                 notes.append(f"{where}{STYLE}{len(s.split())} words: {s.strip()[:60]}...")
+
+
+def _plan(plan, out):
+    """The plan this change is one step of: each item in a known state, exactly one of them this change, and a link
+    only to a web address (the page makes it a link)."""
+    items = plan.get("items") or []
+    if sum(1 for i in items if i.get("state") == "this") != 1:
+        out.append('plan: mark exactly one item "state": "this": the step this change is')
+    for item in items:
+        where = f"plan item {item.get('name')!r}"
+        if not item.get("name"):
+            out.append("plan item: no name")
+        if item.get("state") not in PLAN_STATES:
+            out.append(f"{where}: state {item.get('state')!r}: use one of {', '.join(PLAN_STATES)}")
+        if item.get("link") and not re.match(r"https?://", item["link"]):
+            out.append(f"{where}: link {item['link']!r}: give an http(s) address")
 
 
 def _lines(book, all_pages, out):
