@@ -24,7 +24,9 @@ function stepsOf(sec) {
   q('details.f-code .bu').forEach(b => {
     const d = b.querySelector('.does'); out.push({label: d ? d.textContent : b.querySelector('.code-h').textContent, els: [b], code: true});
   });
-  /* then the folds, each one step, opened: how it is tested, why like this, who else uses this */
+  /* then the folds, each one step, opened: why like this (it explains the code, Q31), how it is tested, who else uses this */
+  const w = sec.querySelector(':scope > details.f-why'), t = sec.querySelector(':scope > details.tests');
+  if (w && t) t.before(w);
   q(':scope > details:not(.f-code)').forEach(d => out.push({label: d.querySelector('summary').childNodes[0].textContent.trim(), els: [d], open: true}));
   q(':scope > .check').forEach(c => out.push({label: '! ' + (c.querySelector('h3,b,.t') || c).textContent.trim().slice(0, 70), els: [c]}));
   return out;
