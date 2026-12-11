@@ -41,7 +41,8 @@ each page you can open:
 - **Show me the code**: the real changed lines, taken from git, in colour. The words that changed
   inside a line are marked. Each piece says what it does, so you see which lines carry out the
   page. Above and below each piece, you can open the lines around it, 10 at a time. Changed
-  comments come last.
+  comments come last. Each piece has three views: **Before**, **Diff** and **Now**. Diff shows
+  both sides; Before and Now show one. Between Before and Now, the words slide to their new place.
 - **How is it tested**: the tests that cover this code (new, changed, existing), and what has no
   test. Tests that only follow a rename are one line.
 - **Why like this?**: the reason for each decision, who took it, and the alternatives.

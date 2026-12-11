@@ -140,6 +140,22 @@ details ul{padding-left:18px;margin:6px 0}
 .cl[hidden]{display:none}
 .more{display:block;width:100%;text-align:left;font:12px var(--mono);color:var(--accent);background:var(--tint);border:0;border-block:1px solid var(--line);padding:2px 10px 2px 4.7em;cursor:pointer}
 .more:disabled{color:var(--mute);cursor:default}
+/* Before / Diff / Now: Before and Now fold the other side away, with no colours; between them the words slide */
+.views{float:right;display:inline-flex;gap:3px;margin-left:10px}
+.views button{font:11px/1.6 var(--sans);border:1px solid var(--line);background:var(--bg);color:var(--soft);border-radius:6px;padding:0 8px;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-c)}
+.code .pb{position:relative}
+.code .cl{grid-template-rows:1fr;transition:grid-template-rows .35s,opacity .3s,background-color .35s}
+.code .cl>span{min-height:0;overflow:hidden}
+.code[data-view=before] .p-add,.code[data-view=after] .p-del{grid-template-rows:0fr;opacity:0}
+.code[data-view=before] .cl,.code[data-view=after] .cl{background-color:transparent}
+.code[data-view=before] .wd,.code[data-view=after] .wd{background:none}
+.code[data-view=before] .cl-m,.code[data-view=after] .cl-m,.code[data-view=before] .cl-n{color:transparent}
+.code.snap .cl{transition:none}
+.code.flip .w{display:inline-block}
+.code.sliding .w{transition:transform .55s ease,opacity .3s}
+.code .ghost{position:absolute;pointer-events:none;white-space:pre;transition:opacity .3s}
+@media (prefers-reduced-motion:reduce){.code .cl{transition:none}}
 .code .does+.does,.code .rows+.does,.code .more+.does{border-top:1px solid var(--line)}
 /* what a piece of code does, above it: the page says the intent, this ties it to the lines */
 .does{font:13.5px/1.5 var(--sans);color:var(--ink);padding:6px 10px;border-bottom:1px solid var(--line)}
@@ -348,6 +364,7 @@ const WORDS_OF = {
     names: names => `The names: ${names}.`, onPage: link => `On ${link}:`, files: n => `${n} files`,
     renamed: 'renamed', followRename: (n, pairs) => `${n} test${n === 1 ? '' : 's'} only follow${n === 1 ? 's' : ''} the rename ${pairs}`,
     newTests: n => n === 1 ? 'new test' : 'new tests', comments: 'comments only',
+    view: {before: 'Before', diff: 'Diff', after: 'Now'},
     moreUp: n => `↑ ${n} more line${n === 1 ? '' : 's'}`, moreDown: n => `↓ ${n} more line${n === 1 ? '' : 's'}`,
     gapLines: n => `⋯ ${n} line${n === 1 ? '' : 's'}`, notInBook: n => `⋯ ${n} line${n === 1 ? '' : 's'} not in this book`,
     heart: '❤ the heart', noLonger: 'This path no longer passes:', showCode: 'Show me the code', code: 'code',
@@ -387,6 +404,7 @@ const WORDS_OF = {
     names: names => `De namen: ${names}.`, onPage: link => `Op ${link}:`, files: n => `${n} bestanden`,
     renamed: 'hernoemd', followRename: (n, pairs) => `${n} test${n === 1 ? ' volgt' : 's volgen'} alleen de nieuwe naam ${pairs}`,
     newTests: n => n === 1 ? 'nieuwe test' : 'nieuwe tests', comments: 'alleen commentaar',
+    view: {before: 'Vroeger', diff: 'Verschil', after: 'Nu'},
     moreUp: n => `↑ nog ${n} ${n === 1 ? 'regel' : 'regels'}`, moreDown: n => `↓ nog ${n} ${n === 1 ? 'regel' : 'regels'}`,
     gapLines: n => `⋯ ${n} ${n === 1 ? 'regel' : 'regels'}`, notInBook: n => `⋯ ${n} ${n === 1 ? 'regel' : 'regels'} niet in dit boek`,
     heart: '❤ het hart', noLonger: 'Dit pad komt hier niet meer langs:', showCode: 'Laat de code zien', code: 'code',
@@ -578,7 +596,7 @@ function rowsOf(lines, lang) {
   }
   return rows;
 }
-const tokHtml = x => x.c || x.wd ? `<span class="${x.c ? 'x-' + x.c : ''}${x.wd ? ' wd' : ''}">${esc(x.t)}</span>` : esc(x.t);
+const tokHtml = x => blank(x.t) ? esc(x.t) : `<span class="w${x.c ? ' x-' + x.c : ''}${x.wd ? ' wd' : ''}">${esc(x.t)}</span>`;
 const rowHtml = (r, attrs = '') => `<div class="cl ${r.m === '+' ? 'p-add' : r.m === '-' ? 'p-del' : 'p-ctx'}"${attrs}><span class="cl-n">${r.n || ''}</span>` +
   `<span class="cl-m">${r.m === '+' ? '+' : r.m === '-' ? '−' : ''}</span><span class="cl-t">${r.toks.map(tokHtml).join('') || ' '}</span></div>`;
 /* the lines of a piece as [mark, text, number], a diff or plain lines */
@@ -592,7 +610,10 @@ function code(v) {
   if (!v) return '';
   const parts = v.parts || [v], lang = langOf(v.ref);
   const [path, range] = [v.ref.replace(/:[\d-]+$/, ''), v.ref.match(/:([\d-]+)$/)[1]];
-  let h = `<div class="code"><div class="code-h" title="${esc(v.ref)}">${esc(short(path))}:${range}${v.comments ? `<span class="cmt">${TXT.comments}</span>` : ''}</div>`;
+  const changes = parts.some(p => p.diff && p.diff.some(l => l[0] !== ' '));
+  const views = changes ? `<span class="views" role="group">${['before', 'diff', 'after'].map(w =>
+    `<button type="button" data-view="${w}" aria-pressed="${w === 'diff'}">${TXT.view[w]}</button>`).join('')}</span>` : '';
+  let h = `<div class="code"${changes ? ' data-view="diff"' : ''}><div class="code-h" title="${esc(v.ref)}">${esc(short(path))}:${range}${views}${v.comments ? `<span class="cmt">${TXT.comments}</span>` : ''}</div>`;
   if (!v.parts && v.does) h += `<div class="does">${md(v.does)}</div>`;
   h += '<div class="pb">';
   parts.forEach((p, i) => {
@@ -623,6 +644,55 @@ function openAround(el) {
   const shut = [...el.querySelectorAll('.cl[hidden]')], a = shut.filter(r => r.dataset.side === 'a'), b = shut.filter(r => r.dataset.side === 'b');
   (a.length ? a.slice(0, STEP) : b.slice(-STEP)).forEach(r => r.hidden = false);
   aroundButton(el);
+}
+/* ---------- Before / Diff / Now: one piece of code three ways ---------- */
+/* Diff shows both sides. Before and Now fold the other side's lines away. Between Before and Now, the words slide
+   to their new place. Nothing plays on its own: the reader clicks. */
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* the words a side shows, in order: before is the removed lines and the context, now is the added lines and the context */
+const sideWords = (code, side) => [...code.querySelectorAll('.pb .cl:not([hidden])')]
+  .filter(r => !r.classList.contains(side === 'before' ? 'p-add' : 'p-del')).flatMap(r => [...r.querySelectorAll('.w')]);
+/* Which word of one side is which word of the other: index pairs, or null when the words should not slide. A comment
+   word never slides. Nothing slides when only comments changed, or when the sides share too few words. */
+function slidePairs(a, b) {
+  const key = (e, i, side) => e.classList.contains('x-cm') ? `\0${side}${i}` : e.textContent;
+  const pairs = lcs(a.map((e, i) => key(e, i, 'a')), b.map((e, i) => key(e, i, 'b')));
+  if (!pairs || pairs.length / Math.max(a.length, b.length, 1) <= SAME) return null;
+  const ka = new Set(pairs.map(p => p[0])), kb = new Set(pairs.map(p => p[1]));
+  const changed = [...a.filter((_, i) => !ka.has(i)), ...b.filter((_, j) => !kb.has(j))];
+  return changed.every(e => e.classList.contains('x-cm')) ? null : pairs;
+}
+function setView(code, view) {
+  const from = code.dataset.view;
+  if (from === view) return;
+  code.querySelectorAll('.views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
+  const pairs = !still() && from !== 'diff' && view !== 'diff' && (() => {
+    code.classList.add('flip');
+    const a = sideWords(code, from), b = sideWords(code, view), p = slidePairs(a, b);
+    return p && {a, b, p};
+  })();
+  if (!pairs) { code.classList.remove('flip'); code.dataset.view = view; return; }
+  const {a, b, p} = pairs, box = code.querySelector('.pb'), at = box.getBoundingClientRect();
+  const first = a.map(e => e.getBoundingClientRect()), kept = new Set(p.map(x => x[0])), paired = new Set(p.map(x => x[1]));
+  /* the words that go: a copy of each fades out where it stood */
+  const ghosts = a.filter((_, i) => !kept.has(i)).map(e => {
+    const g = e.cloneNode(true), r = e.getBoundingClientRect();
+    g.classList.add('ghost'); g.style.left = (r.left - at.left) + 'px'; g.style.top = (r.top - at.top) + 'px';
+    box.append(g); return g;
+  });
+  code.classList.add('snap');
+  code.dataset.view = view;
+  p.forEach(([i, j]) => { const f = first[i], l = b[j].getBoundingClientRect();
+    b[j].style.transform = `translate(${f.left - l.left}px,${f.top - l.top}px)`; });
+  b.forEach((e, j) => { if (!paired.has(j)) e.style.opacity = 0; });
+  box.offsetHeight;
+  code.classList.add('sliding');
+  requestAnimationFrame(() => {
+    b.forEach(e => { e.style.transform = ''; e.style.opacity = ''; });
+    ghosts.forEach(g => g.style.opacity = 0);
+  });
+  clearTimeout(code.slideEnd);
+  code.slideEnd = setTimeout(() => { ghosts.forEach(g => g.remove()); code.classList.remove('flip', 'snap', 'sliding'); }, 600);
 }
 const lineCount = (vs, m) => vs.reduce((n, v) => n + (v ? (v.parts || [v]).reduce((k, p) => k + (p.diff ? p.diff.filter(l => l[0] === m).length : 0), 0) : 0), 0);
 const fold = (title, inner, cls = '') => inner ? `<details class="${cls}"><summary>${title}</summary>${inner}</details>` : '';
@@ -1004,6 +1074,7 @@ function drawEnd() {
 }
 document.addEventListener('click', e => {
   const more = e.target.closest('.around > .more'); if (more) { openAround(more.parentElement); return; }
+  const vb = e.target.closest('.views button'); if (vb) { setView(vb.closest('.code'), vb.dataset.view); return; }
   const t = e.target.closest('[data-go]'); if (t) { e.preventDefault(); go(t.dataset.go); return; }
   const a = e.target.closest('[data-go-pin]'); if (a) { e.preventDefault();
     const c = document.querySelector(`[data-pin="${CSS.escape(a.dataset.goPin)}"]`); go(c.closest('.page').dataset.id); setTimeout(() => c.scrollIntoView({block: 'center'}), 50); return; }

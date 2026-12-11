@@ -347,6 +347,50 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(page.evaluate("document.activeElement.tagName"), "H1")
         self.assertEqual(page.evaluate("getComputedStyle(document.activeElement).outlineStyle"), "none")
 
+    # --- Before / Diff / Now
+
+    def test_a_piece_shows_its_diff_and_folds_a_side_away_for_before_and_now(self):
+        page, errors = self.open_code("order")
+        code = ".page.on .f-code .code"
+        heights = lambda side: page.eval_on_selector_all(f"{code} .rows .{side}", "rs => rs.map(r => r.getBoundingClientRect().height)")
+        pressed = lambda: page.eval_on_selector_all(f"{code} .views button", "bs => bs.map(b => b.getAttribute('aria-pressed'))")
+
+        self.assertEqual(page.eval_on_selector_all(f"{code} .views button", "bs => bs.map(b => b.textContent)"), ["Before", "Diff", "Now"])
+        self.assertEqual(pressed(), ["false", "true", "false"])
+        page.click(f"{code} .views [data-view=before]")
+        self.assertEqual(set(heights("p-add")), {0})
+        self.assertNotIn(0, heights("p-del"))
+        page.click(f"{code} .views [data-view=after]")
+        self.assertEqual(pressed(), ["false", "false", "true"])
+        self.assertEqual(set(heights("p-del")), {0})
+        self.assertNotIn(0, heights("p-add"))
+        self.assertEqual(errors, [])
+
+    def test_between_before_and_now_the_words_slide_and_nothing_plays_on_its_own(self):
+        page, errors = self.open(1280, 800, "order", motion=True)
+        page.eval_on_selector(".page.on details.f-code", "d => d.open = true")
+        code = ".page.on .f-code .code"
+
+        self.assertEqual(page.locator(".code.sliding").count(), 0)
+        page.click(f"{code} .views [data-view=before]")
+        self.assertEqual(page.locator(".code.sliding").count(), 0)  # from Diff, a side folds; nothing slides
+        page.wait_for_timeout(400)
+        page.click(f"{code} .views [data-view=after]")
+        self.assertEqual(page.locator(".code.sliding").count(), 1)
+        page.wait_for_timeout(700)
+        self.assertEqual(page.locator(".code.sliding, .code .ghost").count(), 0)
+        self.assertEqual(errors, [])
+
+    def test_with_reduced_motion_the_words_do_not_slide(self):
+        page, _ = self.open_code("order")
+        code = ".page.on .f-code .code"
+
+        page.click(f"{code} .views [data-view=before]")
+        page.click(f"{code} .views [data-view=after]")
+        self.assertEqual(page.locator(".code.sliding").count(), 0)
+        self.assertEqual(page.get_attribute(code, "data-view"), "after")
+
+
 if __name__ == "__main__":
     unittest.main()
 
