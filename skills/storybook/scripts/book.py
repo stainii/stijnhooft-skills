@@ -9,6 +9,9 @@ LANGS = {"en", "nl"}  # the languages template.html has its own words in
 PLAN_STATES = ["done", "this", "next", "later"]
 RESERVED = {"cover", "new", "behind", "end"}  # the pages every book has; a page, branch or review point with one of these ids is lost
 TRY_IT = {"do": "say what the reviewer does", "expect": "say what the reviewer sees"}  # each scenario needs both
+DIFFERENCE = {"moment": "name the moment of the journey", "before": "say what happened on the target branch",
+              "after": "say what happens after this change"}  # each row needs all three
+DIFFERS = {"why": "say why the behaviour changed", "page": "name the page where it happens"}  # each "yes" needs both
 SENTENCE = re.compile(r"[^.!?]+[.!?]+(?=\s|$)")
 LONG_SENTENCE = 20  # WRITING.md
 WORDS = {4: "four", 6: "six", 8: "eight", 10: "ten"}
@@ -238,6 +241,20 @@ def problems(book, facts, source):
                 out.append(f"tryIt {n}: no {k}: {hint}")
         if t.get("page") and t["page"] not in page_ids:
             out.append(f"tryIt {n}: page {t['page']!r} is not a page")
+
+    for n, d in enumerate(book.get("differences", []), 1):
+        for k, hint in DIFFERENCE.items():
+            if not d.get(k):
+                out.append(f"differences {n}: no {k}: {hint}")
+        if not isinstance(d.get("differs"), bool):
+            out.append(f"differences {n}: differs {d.get('differs')!r}: use true or false")
+        for k, hint in DIFFERS.items():
+            if d.get("differs") and not d.get(k):
+                out.append(f"differences {n}: differs, but no {k}: {hint}")
+        if d.get("page") and d["page"] not in page_ids:
+            out.append(f"differences {n}: page {d['page']!r} is not a page")
+    _long([d.get(k) for d in book.get("differences", []) for k in [*DIFFERENCE, "why"]],
+          "differences", notes)
 
     cover = book["cover"]
     _long([cover.get("title"), cover.get("text"), cover.get("answer"), (book.get("plan") or {}).get("next"), book["retell"]]

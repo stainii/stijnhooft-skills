@@ -190,6 +190,14 @@ details ul{padding-left:18px;margin:6px 0}
 .tryit .texp{display:block;color:var(--good);font-weight:600}
 .tryit .texp::before{content:"→ "}
 .tryit a{font-size:12.5px;color:var(--mute);margin-left:4px}
+/* the end page: every moment of the journey, before and after, and why it differs */
+.diffs{margin:22px 0 0;max-width:90ch}
+.diffs b.th{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
+.diffs .tbl{font-size:13.5px}
+.diffs td{vertical-align:top}
+.diffs .yes{color:var(--accent);font-weight:700}
+.diffs .no{color:var(--mute)}
+.diffs a{font-size:12.5px;color:var(--mute);margin-left:4px}
 nav.pager{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;align-items:center;gap:16px;padding:8px;font-size:13px;color:var(--mute)}
 nav.pager button{font:500 14px var(--sans);padding:6px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 nav.pager #next{border-color:var(--ink)}
@@ -340,6 +348,8 @@ const WORDS_OF = {
     behindSub: (all, shown) => `This change has ${all} files. The journey shows ${shown}. The others are part of the change too, so check them. Each group says what its files do.`,
     theEnd: 'The end', endTitle: 'The whole story on one page', cover: 'Cover',
     tryIt: 'Try it yourself', startsOn: label => `starts on ${label}`,
+    diffs: 'Before and after', diffHead: ['Moment', 'Before', 'After', 'Differs?'], yes: 'yes', no: 'no',
+    happensOn: label => `on ${label}`,
     mark: {added: 'new', changed: 'changed', same: 'unchanged', removed: 'removed'},
     posBranch: (i, n) => `branch · page ${i} of ${n}`, pos: (i, n) => `page ${i} of ${n}`,
     toLight: 'Switch to light mode', toDark: 'Switch to dark mode',
@@ -375,6 +385,8 @@ const WORDS_OF = {
     behindSub: (all, shown) => `Deze wijziging heeft ${all} bestanden. Daarvan liggen er ${shown} op de route. De andere horen ook bij de wijziging, dus kijk ze na. Elke groep zegt wat haar bestanden doen.`,
     theEnd: 'Het einde', endTitle: 'Het hele verhaal op één pagina', cover: 'Omslag',
     tryIt: 'Probeer het zelf', startsOn: label => `begint op ${label}`,
+    diffs: 'Voor en na', diffHead: ['Moment', 'Voor', 'Na', 'Anders?'], yes: 'ja', no: 'nee',
+    happensOn: label => `op ${label}`,
     mark: {added: 'nieuw', changed: 'gewijzigd', same: 'ongewijzigd', removed: 'verwijderd'},
     posBranch: (i, n) => `zijpad · pagina ${i} van ${n}`, pos: (i, n) => `pagina ${i} van ${n}`,
     toLight: 'Naar lichte modus', toDark: 'Naar donkere modus',
@@ -662,7 +674,16 @@ function behind() {
   return h + '</section>';
 }
 function end() {
-  return `<section class="page" data-id="end"><p class="kick"><span>${TXT.theEnd}</span></p><h1>${TXT.endTitle}</h1><p class="retell">${md(D.retell)}</p><div class="tally" id="tally"></div><div class="endmap" id="endmap"></div>${tryIt()}</section>`;
+  return `<section class="page" data-id="end"><p class="kick"><span>${TXT.theEnd}</span></p><h1>${TXT.endTitle}</h1><p class="retell">${md(D.retell)}</p><div class="tally" id="tally"></div><div class="endmap" id="endmap"></div>${differences()}${tryIt()}</section>`;
+}
+/* Every moment of the journey, before and after: each "yes" with its reason and a link to the page where it happens. */
+function differences() {
+  if (!(D.differences || []).length) return '';
+  return `<div class="diffs" id="differences"><b class="th">${TXT.diffs}</b><div class="tblwrap"><table class="tbl"><thead><tr>` +
+    TXT.diffHead.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>' + D.differences.map(d => `<tr><td>${md(d.moment)}</td><td>${md(d.before)}</td><td>${md(d.after)}</td><td>` +
+    (d.differs ? `<span class="yes">${TXT.yes}:</span> ${md(d.why)}` : `<span class="no">${TXT.no}</span>`) +
+    (d.page ? `<a href="#${d.page}" data-go="${d.page}">${esc(TXT.happensOn(labelOf(d.page)))}</a>` : '') + '</td></tr>').join('') +
+    '</tbody></table></div></div>';
 }
 /* How the reviewer tries the change by hand: what to do, and what they then see. */
 function tryIt() {

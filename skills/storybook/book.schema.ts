@@ -32,6 +32,17 @@ interface Book {
                                  // or a Ref for part of a file: "src/Big.kt:77-123"
   retell: Text;                  // the last page: four sentences or fewer; with lines, two per line
   tryIt?: TryIt[];               // the last page: how the reviewer tries the change by hand. Left out: no "Try it yourself"
+  differences?: Difference[];    // the last page: each moment of the journey, before and after. Left out: no "Before and after"
+}
+
+// One moment of the journey, before and after this change. One row per moment, the same ones and the changed ones.
+interface Difference {
+  moment: string;                // "You close the task"
+  before: Text;                  // what happened at that moment on the target branch: "The next round counts from 6 March."
+  after: Text;                   // what happens after this change: "The next round counts from 15 April."
+  differs: boolean;              // whether the behaviour changed at this moment
+  why?: Text;                    // why it changed. Required when differs is true
+  page?: Id;                     // the page where the difference happens: the last page links to it. Required when differs is true
 }
 
 // One scenario the reviewer tries by hand, from the cover's before and now: they see the problem go away.

@@ -304,6 +304,40 @@ class StorybookTest(unittest.TestCase):
 
         self.assertProblem(r, "tryIt 1: page 'nowhere' is not a page")
 
+    def test_a_behaviour_difference_needs_its_reason(self):
+        r = self.build(book(differences=[{"moment": "Checkout", "before": "You pay 200 euro.",
+                                          "after": "You pay 190 euro.", "differs": True, "page": "discount"}]))
+
+        self.assertProblem(r, "differences 1: differs, but no why: say why the behaviour changed")
+
+    def test_a_behaviour_difference_names_the_page_where_it_happens(self):
+        r = self.build(book(differences=[{"moment": "Checkout", "before": "You pay 200 euro.",
+                                          "after": "You pay 190 euro.", "differs": True, "why": "A big order saves."}]))
+
+        self.assertProblem(r, "differences 1: differs, but no page: name the page where it happens")
+
+    def test_a_behaviour_difference_happens_on_a_page_that_exists(self):
+        r = self.build(book(differences=[{"moment": "Checkout", "before": "You pay 200 euro.", "after": "You pay 190 euro.",
+                                          "differs": True, "why": "A big order saves.", "page": "nowhere"}]))
+
+        self.assertProblem(r, "differences 1: page 'nowhere' is not a page")
+
+    def test_a_behaviour_difference_says_yes_or_no_with_true_or_false(self):
+        r = self.build(book(differences=[{"moment": "A small order", "before": "You pay 50 euro.",
+                                          "after": "You pay 50 euro.", "differs": "no"}]))
+
+        self.assertProblem(r, "differences 1: differs 'no': use true or false")
+
+    def test_a_behaviour_difference_needs_its_moment_before_and_after(self):
+        r = self.build(book(differences=[{"moment": "A small order", "differs": False}]))
+
+        self.assertProblem(r, "differences 1: no before: say what happened on the target branch")
+        self.assertProblem(r, "differences 1: no after: say what happens after this change")
+
+    def test_a_moment_that_stays_the_same_needs_no_reason(self):
+        self.assertBuilds(self.build(book(differences=[{"moment": "A small order", "before": "You pay 50 euro.",
+                                                        "after": "You pay 50 euro.", "differs": False}])))
+
     def test_a_branch_must_fork_from_a_page(self):
         branch = {"id": "b", "from": "nowhere", "label": "Small order", "pages": [
             {"id": "small", "g": "When", "label": "Small", "title": "A small order", "code": [f"{ORDER}:11-11"]}]}
@@ -603,6 +637,12 @@ class StorybookTest(unittest.TestCase):
 
         self.assertIn("note: page discount: a sentence of 27 words", r.stdout)
         self.assertIn("note: cover, news, groups, tryIt or retell: a sentence of 21 words", r.stdout)
+
+    def test_a_long_sentence_in_a_behaviour_difference_is_a_note(self):
+        r = self.build(book(differences=[{"moment": "Checkout", "before": "You pay 200 euro.", "after": "You pay 190 euro.",
+                                          "differs": True, "why": " ".join(["word"] * 22) + ".", "page": "discount"}]))
+
+        self.assertIn("note: differences: a sentence of 22 words", r.stdout)
 
     def test_a_book_without_notes_says_so(self):
         r = self.build(book())

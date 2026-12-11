@@ -92,6 +92,9 @@ These two pages are where a reader decides to start, and what they remember.
 - **Try it yourself** on the last page: one scenario per entry. `do` gives the steps in one line,
   as the user takes them: "Close the task on 15 April." `expect` is a fact the reviewer can see:
   "The task comes back on 15 May." Not "It works", not "The date is correct".
+- **Before and after** on the last page: one row per moment, in journey order. `before` and
+  `after` say what the user or the next layer sees, as facts. `why` says why the behaviour changed,
+  in one sentence, not what the code does.
 
 ## The labels in Dutch
 
@@ -118,3 +121,4 @@ Every text on every page passes all of these:
 - Each piece of code says, in one sentence, why it is on its page, not what its lines contain.
 - The cover's answer is one sentence. The retelling has four sentences or fewer.
 - Each scenario to try by hand ends on a fact the reviewer can see, not "It works".
+- Each behaviour difference that says "yes" has its reason.
