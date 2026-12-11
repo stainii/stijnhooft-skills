@@ -53,6 +53,9 @@ def full_book():
         tryIt=[{"do": "Put 200 euro of books in the cart, and pay.", "expect": "The total is 190 euro.",
                 "page": "discount"},
                {"do": "Put 50 euro of books in the cart.", "expect": "The total stays 50 euro."}],
+        differences=[{"moment": "You pay 200 euro", "before": "200 euro", "after": "190 euro", "differs": True,
+                      "why": "The shop gives 10 euro off a big order.", "page": "discount"},
+                     {"moment": "You pay 50 euro", "before": "50 euro", "after": "50 euro", "differs": False}],
     )
 
 
@@ -277,6 +280,15 @@ class BrowserTest(unittest.TestCase):
         page.click("#tryit li a[data-go]")
         self.assertEqual(page.eval_on_selector(".page.on", "p => p.dataset.id"), "discount")
 
+    def test_the_end_page_lists_each_behaviour_difference_with_its_reason(self):
+        page, _ = self.open(1280, 800, "end")
+        rows = page.eval_on_selector_all("#differences tbody tr", "rs => rs.map(r => [...r.cells].map(c => c.innerText.trim()))")
+        self.assertEqual(rows[0][:3], ["You pay 200 euro", "200 euro", "190 euro"])
+        self.assertIn("The shop gives 10 euro off a big order.", rows[0][3])
+        self.assertEqual(rows[1], ["You pay 50 euro", "50 euro", "50 euro", "no"])
+        page.click("#differences tbody tr a[data-go]")
+        self.assertEqual(page.eval_on_selector(".page.on", "p => p.dataset.id"), "discount")
+
     def test_the_cover_gives_the_answer_as_its_headline(self):
         page, _ = self.open(1280, 800)
         self.assertIn("now gets 10 euro off", page.inner_text("h1.answer"))
@@ -378,13 +390,17 @@ class LinesBrowserTest(unittest.TestCase):
         page, _ = self.open(1280, 800, "end")
         self.assertEqual(page.query_selector_all("#tryit"), [])
 
+    def test_a_book_without_differences_shows_no_table_on_the_end_page(self):
+        page, _ = self.open(1280, 800, "end")
+        self.assertEqual(page.query_selector_all("#differences"), [])
+
 
 
 @unittest.skipIf(sync_playwright is None, "needs Playwright: pip install playwright && python -m playwright install chromium")
 class DutchBrowserTest(unittest.TestCase):
     """A book written in Dutch: the page's own words are Dutch too."""
     ENGLISH = ["Next", "Back", "to decide", "to check", "Why like this", "How is it tested", "Show me the code",
-               "Behind the scenes", "The end", "Try it yourself", "Other paths", "the heart", "claim, not proven", "Who else uses this", "Cover", "Holds", "Needs work",
+               "Behind the scenes", "The end", "Try it yourself", "Before and after", "Differs?", "Other paths", "the heart", "claim, not proven", "Who else uses this", "Cover", "Holds", "Needs work",
                "Where in the plan", "Next step", "Builds on", "more"]
 
     @classmethod
