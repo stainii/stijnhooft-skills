@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Collect the mechanical facts of a change set into <book-dir>/facts.json.
 
-usage: gather.py <book-dir> (--base <rev> | --ticket | --against <branch>) [--head <rev>] [--repo <path>]
+usage: gather.py <book-dir> (--base <rev> | --ticket | --against <branch>) [--head <rev>] [--repo <path>] [--new]
 """
 import argparse
+import itertools
 import json
 import os
 import re
@@ -233,6 +234,20 @@ def books_folder(book_dir, root):
         return None
 
 
+def claim(book_dir):
+    """A folder no other book uses: <book-dir>, else <book-dir>-2, -3 and on. A book uses its folder and its .html
+    file. mkdir creates the folder or fails. So two sessions that start at once never get the same folder."""
+    for n in itertools.count(1):
+        folder = book_dir if n == 1 else book_dir.with_name(f"{book_dir.name}-{n}")
+        if folder.with_suffix(".html").exists():
+            continue
+        try:
+            folder.mkdir(parents=True)
+            return folder
+        except FileExistsError:
+            pass
+
+
 def collect(base, root, env, head=None):
     """The facts a book is built on; build.py calls this too, so the checks see the code as it is now. Without a
     head, "now" is the working tree."""
@@ -266,8 +281,10 @@ def main(argv=None):
     scope.add_argument("--against", help="the branch since its merge-base with this one: for a branch built on another")
     ap.add_argument("--head", help="the end of the change, when it is not the working tree: a commit, branch or merge")
     ap.add_argument("--repo", help="the repo the change is in, when it is not the current folder's")
+    ap.add_argument("--new", action="store_true",
+                    help="start a new book: when another book uses <book-dir>, take <book-dir>-2, -3 and on")
     args = ap.parse_args(argv)
-    out = Path(args.book_dir)
+    out = Path(args.book_dir).resolve()
     root = Path(git("rev-parse", "--show-toplevel", cwd=args.repo or ".").strip())
     head = rev(args.head, root) if args.head else None
     if args.head and not head:
@@ -290,9 +307,12 @@ def main(argv=None):
     if against:
         facts["otherWork"] = other_work(args.base, against, root, head or "HEAD")
     facts["confirmed"] = not args.ticket
+    if args.new:
+        out = claim(out)  # only now: a run that fails leaves no empty folder to claim
     out.mkdir(parents=True, exist_ok=True)
     (out / "facts.json").write_text(json.dumps(facts, indent=1), encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
+    print(f"book {out}")
     print(summary(facts, out / "facts.json"))
 
 
