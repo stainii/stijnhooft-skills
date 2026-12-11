@@ -322,6 +322,18 @@ class StorybookTest(unittest.TestCase):
 
         self.assertProblem(r, "differences 1: page 'nowhere' is not a page")
 
+    def test_a_behaviour_difference_says_yes_or_no_with_true_or_false(self):
+        r = self.build(book(differences=[{"moment": "A small order", "before": "You pay 50 euro.",
+                                          "after": "You pay 50 euro.", "differs": "no"}]))
+
+        self.assertProblem(r, "differences 1: differs 'no': use true or false")
+
+    def test_a_behaviour_difference_needs_its_moment_before_and_after(self):
+        r = self.build(book(differences=[{"moment": "A small order", "differs": False}]))
+
+        self.assertProblem(r, "differences 1: no before: say what happened on the target branch")
+        self.assertProblem(r, "differences 1: no after: say what happens after this change")
+
     def test_a_moment_that_stays_the_same_needs_no_reason(self):
         self.assertBuilds(self.build(book(differences=[{"moment": "A small order", "before": "You pay 50 euro.",
                                                         "after": "You pay 50 euro.", "differs": False}])))

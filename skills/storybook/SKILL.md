@@ -142,7 +142,7 @@ English and leave `lang` out. Then write `book.json` with your file-write tool, 
   they then see. Link each one to the page where it starts. A change nobody can try by hand (a
   refactor, a build script) has no `tryIt`.
 - **Before and after** (`differences`): every behaviour difference with the target branch, in one
-  table. One row per moment of the journey: what happened before, what happens now, and whether
+  table. One row per moment of the journey: what happened before, what happens after this change, and whether
   that differs. Each "yes" says why, and names the page where it happens. Add the moments that stay
   the same too, so the reviewer sees what did not change. A change with no behaviour to compare
   (a refactor, a build script) has no `differences`.

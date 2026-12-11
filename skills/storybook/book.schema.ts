@@ -39,7 +39,7 @@ interface Book {
 interface Difference {
   moment: string;                // "You close the task"
   before: Text;                  // what happened at that moment on the target branch: "The next round counts from 6 March."
-  after: Text;                   // what happens now: "The next round counts from 15 April."
+  after: Text;                   // what happens after this change: "The next round counts from 15 April."
   differs: boolean;              // whether the behaviour changed at this moment
   why?: Text;                    // why it changed. Required when differs is true
   page?: Id;                     // the page where the difference happens: the last page links to it. Required when differs is true
