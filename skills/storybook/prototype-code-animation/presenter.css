@@ -1,0 +1,28 @@
+/* PROTOTYPE, throw away. Styles for presenter.js. */
+#pres{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto;font-size:19px}
+body.presenting{overflow:hidden}
+#pres .px .pb,#pres .mp{font-size:15px}
+#pres .code-h{font-size:14px}#pres .does{font-size:18px;padding:10px 14px}
+#pres .mbar button{font-size:14px}
+#pres h1{font-size:44px;line-height:1.15;margin:0 0 12px}
+#pres .sub{font-size:22px;max-width:60ch}
+#pres .check{font-size:18px}
+#pres .phead.small h1{font-size:24px;margin:0}.phead.small .sub{display:none}.phead.small{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:22px}
+.pstage,.pflow{max-width:1180px;margin:0 auto;padding:48px 48px 120px}
+.pslot{animation:ps-in .35s ease-out both}
+@keyframes ps-in{from{opacity:0;transform:translateX(calc(var(--dir) * 28px))}}
+.pflow .ps{margin-top:22px}
+.pflow .ps.cur{animation:ps-up .35s ease-out both}
+.pflow .ps.past{opacity:.35;transition:opacity .3s}.pflow .ps.past:hover{opacity:1}
+@keyframes ps-up{from{opacity:0;transform:translateY(18px)}}
+.psplit{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:40px;height:100vh;padding:40px 40px 70px}
+.pleft,.pright{overflow:auto;min-height:0}
+#pres .psplit .pleft h1{font-size:34px}
+.pagenda{list-style:none;padding:0;margin:0 0 18px;font-size:14px;color:var(--mute);border-left:2px solid var(--line)}
+.pagenda li{padding:3px 0 3px 12px;margin-left:-2px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pagenda li span{display:inline-block;width:2em;font:600 11px var(--mono);color:var(--mute)}
+.pagenda li.done{color:var(--soft)}.pagenda li.now{color:var(--ink);font-weight:600;border-left-color:var(--accent)}
+.pdots{position:fixed;left:0;right:0;bottom:14px;display:flex;justify-content:center;align-items:center;gap:6px;font-size:12px;color:var(--mute);pointer-events:none}
+.pdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.pdots i.done{background:var(--mute)}.pdots i.on{background:var(--accent);width:22px;border-radius:4px}
+.pdots span{margin-left:10px}
+body.presenting #pvbar{bottom:40px;z-index:60}

@@ -47,11 +47,10 @@
 .mp{position:relative;margin:0;padding:10px 12px;font:12px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;transition:height .55s cubic-bezier(.3,.7,.2,1);overflow:hidden}
 .morph[data-state=before] .mp{background:color-mix(in srgb,var(--bad-bg) 45%,transparent)}
 .morph[data-state=after] .mp{background:color-mix(in srgb,var(--good-bg) 35%,transparent)}
-.mp .m-old{background:color-mix(in srgb,var(--bad) 22%,transparent);border-radius:3px}
-.mp .m-new{background:color-mix(in srgb,var(--good) 28%,transparent);border-radius:3px;transition:opacity .35s,background 1.2s 1s}
+.mp .m-new{transition:opacity .35s}
 .mp .m-new.m-wait{opacity:0}
 .mov{position:absolute;inset:0;pointer-events:none}
-.m-gone{position:absolute;white-space:pre;background:color-mix(in srgb,var(--bad) 30%,transparent);border-radius:3px;text-decoration:line-through;transition:opacity .35s,transform .35s}
+.m-gone{position:absolute;white-space:pre;transition:opacity .3s,transform .3s}
 .m-gone.m-out{opacity:0;transform:translateY(-6px)}
 .px.grow.go .pl{animation:pv-line .3s ease-out both;animation-delay:calc(var(--i) * 25ms)}
 
@@ -78,3 +77,5 @@
 #pvbar{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:8px;background:#111;color:#fff;padding:6px 8px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:600 12.5px var(--sans)}
 #pvbar button{background:#333;color:#fff;border:0;border-radius:999px;width:28px;height:28px;cursor:pointer;font-size:16px}
 #pvbar span{padding:0 6px}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

@@ -10,8 +10,8 @@ import sys
 here = pathlib.Path(__file__).parent
 book = pathlib.Path(sys.argv[1])
 html = book.read_text()
-css = (here / "prototype.css").read_text()
-js = (here / "prototype.js").read_text()
+css = (here / "prototype.css").read_text() + (here / "presenter.css").read_text()
+js = (here / "prototype.js").read_text() + "\n" + (here / "presenter.js").read_text()
 out = html.replace("</head>", f"<style>{css}</style></head>", 1)
 idx = out.rindex("</body>")
 out = out[:idx] + f"<script>{js}</script>" + out[idx:]

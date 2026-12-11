@@ -150,7 +150,7 @@ function setupMorph(el, v) {
   }
   el.querySelector('.mbar').onclick = e => {
     const to = e.target.dataset.to, from = el.dataset.view; if (!to || to === from || busy) return;
-    if (slides && from !== 'diff' && to !== 'diff') {
+    if (slides && from !== 'diff' && to !== 'diff' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       busy = true; rows.classList.add('instant'); el.dataset.view = to; rows.offsetHeight; rows.classList.remove('instant');
       slide(from, to, () => { busy = false; });
     } else el.dataset.view = to; /* CSS folds the other side's lines away, or back */
@@ -246,4 +246,5 @@ document.addEventListener('keydown', e => {
 let last = null;
 setInterval(() => { if (cur !== last) { last = cur; onShow(cur); } }, 80);
 setV(VARIANTS.some(x => x[0] === V) ? V : 'AB');
+window.__pv = {morphPiece, setupMorph, bar};
 })();
