@@ -8,8 +8,8 @@
    C: code along the journey (rejected: too big)
    Injected into a real book by inject.py. It reads the book's own globals: D, X, cur, colour, laneOf. */
 (() => {
-const VARIANTS = [['0', 'Static: colours + word diff'], ['A', 'Build-up'], ['B', 'Morph before → now'], ['AB', 'Build-up + Before / Diff / Now'], ['R1', 'Reading flow, column: journey'], ['R2', 'Reading flow, column: journey + steps'], ['R3', 'Reading flow, column: journey + pictures'], ['C', 'Code along the journey (rejected)']];
-let V = new URLSearchParams(location.search).get('variant') || 'R2';
+const VARIANTS = [['0', 'Static: colours + word diff'], ['A', 'Build-up'], ['B', 'Morph before → now'], ['AB', 'Build-up + Before / Diff / Now'], ['R', 'Reading flow: steps on every page'], ['C', 'Code along the journey (rejected)']];
+let V = new URLSearchParams(location.search).get('variant') || 'R';
 const E = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
 /* ---------- syntax colours: a small lexer, no dependency ---------- */
@@ -254,6 +254,6 @@ document.addEventListener('keydown', e => {
 });
 let last = null;
 setInterval(() => { if (cur !== last) { last = cur; onShow(cur); } }, 80);
-setV(VARIANTS.some(x => x[0] === V) ? V : 'R2');
+setV(VARIANTS.some(x => x[0] === V) ? V : 'R');
 window.__pv = {morphPiece, setupMorph, bar, get V() { return V; }};
 })();

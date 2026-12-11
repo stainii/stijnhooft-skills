@@ -1,14 +1,11 @@
 /* PROTOTYPE, throw away. Question: can the reading mode take the best of presenter mode, so the book needs no
-   presenter mode at all?  Variants R1, R2, R3 (the bottom bar):
+   presenter mode at all?  Variant R (the bottom bar):
    - Every page is a flow of steps. Space shows the next step; once a page has none left, Space scrolls again.
      A journey page: the title and pictures, then each code piece (Before / Diff / Now), then How is it tested,
      Why like this? and Who else uses this (each opens as it appears), then each review point.
      The cover and the end page have no steps: they are the overview.
    - A page keeps what you already showed (Q14). "Show all" at the bottom skips the steps.
-   - The big map stays at the top. Once it scrolls out of view, a small column on the left takes over (Q26).
-     It needs a window of 1060 px or wider; under 1260 px the page moves right to make room.
-     Its menu is links. What else the column holds is the question of Q27:
-     R1 the journey only · R2 the journey and this page's steps · R3 the journey and this page's pictures
+   - The left column was tried and dropped: not useful enough (verdict on Q27).
    For a room: browser zoom (Cmd +) makes everything bigger. */
 (() => {
 const pv = window.__pv;
@@ -44,13 +41,13 @@ function apply(sec, n, animate) {
   if (det && steps.some((s, i) => s.code && i <= n)) det.open = true;
   if (steps[n] && steps[n].after) steps[n].after();
   mem.set(sec.dataset.id, n);
-  hud(); column();
+  hud();
 }
 function setup() {
   document.body.classList.toggle('r-on', isR());
   steps.forEach(st => st.els.forEach(e => { if (!e.classList.contains('bu')) e.style.display = ''; }));
-  if (!isR()) { hudEl.hidden = true; rail.hidden = true; document.querySelector('main').style.marginLeft = ''; return; }
-  page = cur; room(); const sec = secOf(cur); if (!sec) return;
+  if (!isR()) { hudEl.hidden = true; return; }
+  page = cur; const sec = secOf(cur); if (!sec) return;
   steps = stepsOf(sec);
   const det = sec.querySelector('details.f-code');
   if (det) det.ontoggle = () => { if (det.open && (mem.get(cur) || 0) === 0 && steps[1] && steps[1].code) next(); };
@@ -74,40 +71,6 @@ function hud() {
   hudEl.innerHTML = `<b>Space</b> next · ${n + 1} of ${steps.length} <a href="#" class="rall">Show all</a>`;
   hudEl.querySelector('.rall').onclick = e => { e.preventDefault(); apply(secOf(cur), steps.length - 1, false); };
 }
-
-/* the column: only once the big map is out of view */
-const rail = document.createElement('nav'); rail.id = 'rail'; rail.hidden = true; document.body.appendChild(rail);
-function bigMapInView() {
-  const m = cur === 'cover' ? document.getElementById('cmap') : document.getElementById('map');
-  if (!m || !m.offsetHeight) return false;
-  const r = m.getBoundingClientRect(); return r.bottom > 60;
-}
-function column() {
-  if (!isR()) { rail.hidden = true; return; }
-  const kind = pv.V;
-  let h = `<a class="rk ${cur === 'cover' ? 'now' : ''}" href="#cover" data-go="cover">Cover</a><ol class="rj">` + D.journey.map((s, i) => {
-    const st = colour(D.lanes[i].layer);
-    if (s.grey || s.gone) return `<li class="g" style="${st}"><i></i>${E(s.grey || s.gone)}</li>`;
-    const here = s.id === cur;
-    let li = `<li class="${here ? 'now' : ''}" style="${st}"><a href="#${s.id}" data-go="${s.id}"><i></i>${E(s.label)}</a>`;
-    if (here && kind === 'R2' && steps.length > 1) li += `<ol class="rs">${steps.map((t, k) => `<li><a href="#" data-step="${k}" class="${k <= (mem.get(cur) || 0) ? 'seen' : ''}">${E(t.label)}</a></li>`).join('')}</ol>`;
-    return li + '</li>';
-  }).join('') + `</ol><a class="rk ${cur === 'end' ? 'now' : ''}" href="#end" data-go="end">The end</a>`;
-  if (kind === 'R3') { const p = secOf(cur)?.querySelector(':scope > .pics'); if (p) h += `<div class="rp">${p.outerHTML}</div>`; }
-  rail.innerHTML = h;
-  rail.hidden = hideRail();
-}
-rail.addEventListener('click', e => { const a = e.target.closest('[data-step]'); if (a) { e.preventDefault(); jumpTo(+a.dataset.step); } });
-/* not on the cover: it uses the full width, and the journey is its own map */
-const hideRail = () => cur === 'cover' || bigMapInView() || innerWidth < 1060;
-/* room for the column: on a screen narrower than 1260 px the page moves right, instead of the column covering it */
-function room() {
-  const m = document.querySelector('main'), off = (innerWidth - 860) / 2;
-  m.style.marginLeft = isR() && cur !== 'cover' && innerWidth >= 1060 && off < 230 ? '230px' : '';
-}
-addEventListener('resize', room);
-addEventListener('scroll', () => { if (isR()) rail.hidden = hideRail(); }, {passive: true});
-addEventListener('resize', column);
 
 document.addEventListener('keydown', e => {
   if (!isR() || e.key !== ' ' || document.body.classList.contains('presenting')) return;
