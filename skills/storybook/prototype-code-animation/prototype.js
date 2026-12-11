@@ -94,7 +94,9 @@ function morphHtml(toks, keys) {
 /* Q12: how a piece moves. grow: only new lines. comment: only comment words changed, no morph.
    fade: under 30 % shared words, the old code fades out and the new code fades in. morph: the rest.
    Comment words never fly, even in a morph: only code words are paired. */
-function planOf(v) {
+const PLANS = new Map();
+function planOf(v) { if (!PLANS.has(v)) PLANS.set(v, planOf1(v)); return PLANS.get(v); }
+function planOf1(v) {
   if (!(v.diff && v.diff.some(r => r[0] === '-') && v.diff.some(r => r[0] === '+'))) return {mode: 'grow'};
   const {before, after} = sides(v);
   const nw = xs => xs.map((x, i) => [x, i]).filter(([x]) => !ws(x.t));
@@ -183,7 +185,10 @@ function render() {
     const sum = det.querySelector('summary').outerHTML;
     const bubar = `<div class="bubar"><button class="bnext">▶ Next piece</button> <span class="bcount"></span> <span class="mute">Space</span> <a href="#" class="ball">Show all</a></div>`;
     let body;
+    const one = x.code.length < 2; /* one piece: nothing to step through, so no bar */
     if (V === '0') body = x.code.map(v => pieceStatic(v)).join('');
+    else if (V === 'A' && one) body = x.code.map(v => pieceStatic(v)).join('');
+    else if (V === 'AB' && one) body = x.code.map(morphPiece).join('');
     else if (V === 'A') body = x.code.map(v => `<div class="bu">${pieceStatic(v)}</div>`).join('') + bubar;
     else if (V === 'B') body = x.code.map(morphPiece).join('');
     else if (V === 'AB') body = x.code.map(v => `<div class="bu">${morphPiece(v)}</div>`).join('') + bubar;
@@ -192,7 +197,7 @@ function render() {
     det.querySelectorAll('.morph').forEach(el => setupMorph(el, x.code.find(v => v.ref === el.dataset.ref)));
     /* Q11: the build-up starts when you open the fold; Q14: a page keeps what you already showed */
     det.open = !BUILD(); det.ontoggle = null;
-    if (BUILD()) {
+    if (BUILD() && det.querySelector('.bubar')) {
       det.ontoggle = () => { if (det.open && !sec.querySelector('.bu.on')) setTimeout(() => step(sec), 250); };
       det.querySelector('.bnext').onclick = () => step(sec);
       det.querySelector('.ball').onclick = e => { e.preventDefault(); showAll(sec); };
@@ -203,6 +208,7 @@ function render() {
 }
 function play(bu) { /* nothing plays on its own: the piece fades in, in its Diff view */ }
 function count(sec) {
+  if (!sec.querySelector('.bubar')) return;
   const ps = [...sec.querySelectorAll('.bu')], k = ps.filter(p => p.classList.contains('on')).length;
   sec.querySelector('.bcount').textContent = `${k} of ${ps.length}`;
   sec.querySelector('.bnext').disabled = k === ps.length; sec.querySelector('.ball').hidden = k === ps.length;
@@ -239,7 +245,8 @@ document.addEventListener('keydown', e => {
   if (e.target.closest('input,textarea,[contenteditable]')) return;
   if (e.key === '[') cycle(-1); if (e.key === ']') cycle(1);
   /* Space shows the next piece while the open fold has one left; after that, Space scrolls again */
-  if (e.key === ' ' && BUILD() && !e.target.closest('button,summary,a')) {
+  /* the fold's own summary keeps focus after you open it: Space then steps too, instead of closing the fold */
+  if (e.key === ' ' && BUILD() && !e.target.closest('button,a') && !(e.target.closest('summary') && !e.target.closest('details.f-code > summary'))) {
     const sec = document.querySelector(`.page[data-id="${CSS.escape(cur)}"]`), det = sec && sec.querySelector('details.f-code');
     if (det && det.open && step(sec)) e.preventDefault(); }
 });

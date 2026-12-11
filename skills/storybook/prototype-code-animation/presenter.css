@@ -1,28 +1,42 @@
-/* PROTOTYPE, throw away. Styles for presenter.js. */
-#pres{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto;font-size:19px}
-body.presenting{overflow:hidden}
+/* PROTOTYPE, throw away. Styles for presenter.js. The book's top bar and map stay; the page itself makes room. */
+body.presenting main,body.presenting nav.pager{display:none}
+#pres{font-size:19px;padding:24px 32px 140px}
 #pres .px .pb,#pres .mp{font-size:15px}
 #pres .code-h{font-size:14px}#pres .does{font-size:18px;padding:10px 14px}
 #pres .mbar button{font-size:14px}
-#pres h1{font-size:44px;line-height:1.15;margin:0 0 12px}
-#pres .sub{font-size:22px;max-width:60ch}
+#pres h1{font-size:40px;line-height:1.15;margin:0 0 12px}
+#pres .sub{font-size:21px;max-width:60ch}
 #pres .check{font-size:18px}
-#pres .phead.small h1{font-size:24px;margin:0}.phead.small .sub{display:none}.phead.small{padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:22px}
-.pstage,.pflow{max-width:1180px;margin:0 auto;padding:48px 48px 120px}
-.pslot{animation:ps-in .35s ease-out both}
-@keyframes ps-in{from{opacity:0;transform:translateX(calc(var(--dir) * 28px))}}
-.pflow .ps{margin-top:22px}
-.pflow .ps.cur{animation:ps-up .35s ease-out both}
-.pflow .ps.past{opacity:.35;transition:opacity .3s}.pflow .ps.past:hover{opacity:1}
-@keyframes ps-up{from{opacity:0;transform:translateY(18px)}}
-.psplit{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:40px;height:100vh;padding:40px 40px 70px}
-.pleft,.pright{overflow:auto;min-height:0}
-#pres .psplit .pleft h1{font-size:34px}
-.pagenda{list-style:none;padding:0;margin:0 0 18px;font-size:14px;color:var(--mute);border-left:2px solid var(--line)}
-.pagenda li{padding:3px 0 3px 12px;margin-left:-2px;border-left:2px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pagenda li span{display:inline-block;width:2em;font:600 11px var(--mono);color:var(--mute)}
+.ps{margin-top:22px;scroll-margin-top:72px}
+.ps.cur{animation:ps-up .3s ease-out both}
+.ps.past{opacity:.35;transition:opacity .3s}.ps.past:hover{opacity:1}
+@keyframes ps-up{from{opacity:0;transform:translateY(14px)}}
+.pflow{max-width:1180px;margin:0 auto}
+
+/* FC: a narrow context column, sticky; the flow beside it */
+.pfc{display:grid;grid-template-columns:290px minmax(0,1fr);gap:36px;max-width:1500px;margin:0 auto}
+.prail{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 80px);overflow:auto;font-size:14px;padding-right:6px}
+#pres .prail h1{font-size:22px;margin:0 0 6px}#pres .prail .sub{font-size:14px;margin:0 0 10px}#pres .prail .kick{font-size:11px}
+.prail-pics{max-height:0;overflow:hidden;opacity:0;transition:max-height .4s ease,opacity .3s}
+.prail-pics.show{max-height:900px;opacity:1}
+.prail-pics .pics{display:flex!important;flex-direction:column;gap:8px}
+.prail-pics .panel,.prail-pics .pics>*{font-size:12px;padding:8px 10px}
+.prail-pics svg{max-width:100%;height:auto}
+.prail-pics .contract{font-size:12px}
+.pmini{list-style:none;margin:0 0 14px;padding:0 0 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mute)}
+.pmini li{display:flex;align-items:center;gap:7px;padding:1px 0}
+.pmini li i{width:8px;height:8px;border-radius:50%;border:2px solid var(--c);flex:none}
+.pmini li.g{font-size:11px;opacity:.7}.pmini li.g i{border-style:dashed;width:6px;height:6px;margin:0 1px}
+.pmini li.now{color:var(--ink);font-weight:700}.pmini li.now i{background:var(--c)}
+.pagenda{list-style:none;padding:0;margin:10px 0 14px;font-size:13px;color:var(--mute);border-left:2px solid var(--line)}
+.pagenda li{padding:3px 0 3px 10px;margin-left:-2px;border-left:2px solid transparent;cursor:pointer;line-height:1.35}
+.pagenda li:hover{color:var(--ink)}
+.pagenda li span{display:inline-block;width:1.8em;font:600 10px var(--mono);color:var(--mute)}
 .pagenda li.done{color:var(--soft)}.pagenda li.now{color:var(--ink);font-weight:600;border-left-color:var(--accent)}
-.pdots{position:fixed;left:0;right:0;bottom:14px;display:flex;justify-content:center;align-items:center;gap:6px;font-size:12px;color:var(--mute);pointer-events:none}
-.pdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.pdots i.done{background:var(--mute)}.pdots i.on{background:var(--accent);width:22px;border-radius:4px}
+
+.pdots{position:fixed;left:0;right:0;bottom:14px;display:flex;justify-content:center;align-items:center;gap:6px;font-size:12px;color:var(--mute);pointer-events:none;z-index:45}
+.pdots i{width:8px;height:8px;border-radius:50%;background:var(--line);transition:width .25s,background .25s}.pdots i.done{background:var(--mute)}.pdots i.on{background:var(--accent);width:22px;border-radius:4px}
 .pdots span{margin-left:10px}
 body.presenting #pvbar{bottom:40px;z-index:60}
+@media (prefers-reduced-motion:reduce){.ps.cur{animation:none}}
+.psteps{padding-bottom:70vh}
