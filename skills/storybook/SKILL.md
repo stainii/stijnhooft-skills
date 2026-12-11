@@ -31,6 +31,8 @@ The book's folder sits inside the repo by default. When it must live elsewhere, 
 
 - `session`: the changes made in this session. Pass `--base <sha>`, the commit HEAD was on when the
   session started (from the conversation, or `git reflog`). Name: `<branch>--<YYYY-MM-DD-HHMM>`.
+  Another session in the same checkout moves HEAD too, and its moves show in `git reflog`. Take
+  the base from the conversation when you can.
 - `ticket`: the branch since its merge-base with the default branch. Pass `--ticket`. Name:
   `<branch>`. A branch built on another feature branch is compared with that branch:
   `--against <branch>`. A branch that is already merged needs no checkout: `--ticket --head <branch>`
@@ -42,27 +44,29 @@ The book is the folder `.claude/storybooks/<name>/` (slashes in the name become 
 `git check-ignore -q .claude/storybooks/x` that it is ignored; if it is not, ask the user where to
 write before going on.
 
-Other sessions may write a book in the same repo at the same time, often under the same name. The
-first `gather.py` run of a book therefore passes `--new`: it takes a folder no other session holds,
-`<name>`, else `<name>-2`, `-3` and on. Its first line, `book <folder>`, names that folder. Use that
-folder for every later run and every file you write, and never pass `--new` again for this book.
-Never write in a folder you did not get this way: another session's book is not yours to change.
+Another session may write a book in the same repo at the same time, under the same name. So
+`gather.py` picks the folder for you in step 2. It prints the folder on its first line:
+`book <folder>`. That folder is `<book>` in the rest of this skill. Write only in `<book>`: another
+session's book is not yours to change.
 
 ## 2. Gather
 
-Run `gather.py .claude/storybooks/<name> <--base <sha> | --ticket | --against <branch>> --new`. From
-here on, `<name>` is the folder its first line names. It writes `facts.json` and prints the base,
-the totals, suggested groups, and the files to read. `facts.json`
-also keeps the commit HEAD was on: every line range in the book is true for that commit.
+Run `gather.py .claude/storybooks/<name> <--base <sha> | --ticket | --against <branch>> --new`.
+`--new` takes `<name>` when no other folder or book uses it, else `<name>-2`, `-3` and on. Pass
+`--new` on this first run only: every later run takes `<book>`. `gather.py` writes `facts.json` and
+prints the base, the totals, suggested groups, and the files to read. `facts.json` also keeps the
+commit HEAD was on: every line range in the book is true for that commit.
 
 With `--ticket` the base is a guess, so the summary says **UNCONFIRMED BASE** and holds back the
 files. Ask the user "Compare with `<default branch>`?" in one line. If it also says **CHECK BASE**,
-name the other branches and ask which to compare with. Then run `gather.py` again with the answer, on the same folder, without `--new`.
+name the other branches and ask which to compare with. Then run `gather.py <book>` again with the
+answer.
 
-In `session` scope, another session working in the same checkout shows up in the change: its
-uncommitted edits count as changed code. A changed file this session never touched is that session's
-work. Do not explain it: give it a group of its own, "Changed by another session, not part of this
-change". Tell the user, and suggest a worktree per session next time.
+Another session in the same checkout shows up in the change: its edits and its commits count as
+changed code. Changed code this session never touched is that session's work, also inside a file
+both sessions changed. Do not explain it: give each part a group of its own (`path:from-to`),
+"Changed by another session, not part of this change". Tell the user, and suggest a worktree per
+session next time.
 
 Read code as **hunks, never the whole diff**: one read-tier file at a time, with the `git diff`
 line that `gather.py` printed. Each `read:` line names the file's changed lines (`changed 12-30, 88-95`):
@@ -174,7 +178,7 @@ a review point, every piece of code says what it does, and every range comes fro
 
 ## 5. Scan
 
-Run `scan.py .claude/storybooks/<name>`. It prints first the changed code no page shows: a count, then
+Run `scan.py <book>`. It prints first the changed code no page shows: a count, then
 each range. Then the lane of each stop, guessed or set. Per page, it lists the tests that use the page's
 symbols (new, changed, existing) and the other code that uses them. Read the whole output, never a
 truncated one (`head`): the "unshown" ranges are the part you must not miss.
@@ -201,9 +205,10 @@ the code no page shows is on a page or in a group.
 
 When `*.findings.json` files sit in the book's folder, read [FINDINGS.md](FINDINGS.md).
 
-Run `build.py .claude/storybooks/<name>`. A first line `warning: book built against <sha>, head is now
+Run `build.py <book>`. A first line `warning: book built against <sha>, head is now
 <sha>` means a commit landed since `gather.py` ran: a rename or moved code makes the line ranges
-wrong without a problem to show it. Run `gather.py` again and check every page's code. Then it prints `ok <path>`, or one problem per line: changed
+wrong without a problem to show it. Run `gather.py <book>` again, with the same base, and check every
+page's code. A commit or an edit by another session gets a group, as in step 2. Then it prints `ok <path>`, or one problem per line: changed
 code no page shows and no group explains (a file, or a range in it), a reference past the end of its file, a "Why" with no
 proof and no claim mark, a review point without its decision, a retell longer than four
 sentences, page code in a changed file that holds none of its changed lines (the problem names where the

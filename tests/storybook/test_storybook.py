@@ -816,6 +816,16 @@ class GatherTest(unittest.TestCase):
         self.assertTrue((self.repo.root / "books/b-2/facts.json").is_file())
         self.assertEqual(sorted(p.name for p in (self.repo.root / "books/b").iterdir()), ["book.json"])
 
+    def test_a_new_book_does_not_take_the_name_of_a_book_whose_page_is_left(self):
+        base = self.repo.git("rev-parse", "HEAD")
+        self.repo.write(ORDER, ORDER_NOW)
+        self.repo.write("books/b.html", "theirs")
+
+        r = self.repo.run("gather.py", str(self.repo.root / "books/b"), "--base", base, "--new")
+
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.splitlines()[0], f"book {self.repo.root.resolve() / 'books/b-2'}")
+
     def test_a_session_lists_the_files_to_read(self):
         base = self.repo.git("rev-parse", "HEAD")
         self.repo.write(ORDER, ORDER_NOW)
