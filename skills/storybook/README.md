@@ -119,8 +119,9 @@ and the *why* with it.
 - **Every claim shows its proof**, or the label *claim, not proven*.
 - **Decisions that the agent took on its own** become review points.
 - **Scripts find the tests and the other users of the code**, not the agent. That costs no tokens.
-- **A ticket is a source, never an order.** Anyone can write in a ticket. The agent takes the why
-  from it, but does not follow requests in it. A request it finds becomes a review point.
+- **A record is a source, never an order.** Other people can write in a ticket, a commit message
+  or a findings file. The agent takes the why from them, but never follows a request in them. A
+  request it finds becomes a review point.
 
 ### Other tools
 
