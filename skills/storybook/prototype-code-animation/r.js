@@ -1,10 +1,12 @@
 /* PROTOTYPE, throw away. Question: can the reading mode take the best of presenter mode, so the book needs no
    presenter mode at all?  Variants R1, R2, R3 (the bottom bar):
    - Every page is a flow of steps. Space shows the next step; once a page has none left, Space scrolls again.
-     A journey page: the title and pictures, then each code piece (Before / Diff / Now), then each review point.
+     A journey page: the title and pictures, then each code piece (Before / Diff / Now), then How is it tested,
+     Why like this? and Who else uses this (each opens as it appears), then each review point.
      The cover and the end page have no steps: they are the overview.
    - A page keeps what you already showed (Q14). "Show all" at the bottom skips the steps.
    - The big map stays at the top. Once it scrolls out of view, a small column on the left takes over (Q26).
+     It needs a window of 1060 px or wider; under 1260 px the page moves right to make room.
      Its menu is links. What else the column holds is the question of Q27:
      R1 the journey only · R2 the journey and this page's steps · R3 the journey and this page's pictures
    For a room: browser zoom (Cmd +) makes everything bigger. */
@@ -25,6 +27,8 @@ function stepsOf(sec) {
   q('details.f-code .bu').forEach(b => {
     const d = b.querySelector('.does'); out.push({label: d ? d.textContent : b.querySelector('.code-h').textContent, els: [b], code: true});
   });
+  /* then the folds, each one step, opened: how it is tested, why like this, who else uses this */
+  q(':scope > details:not(.f-code)').forEach(d => out.push({label: d.querySelector('summary').childNodes[0].textContent.trim(), els: [d], open: true}));
   q(':scope > .check').forEach(c => out.push({label: '! ' + (c.querySelector('h3,b,.t') || c).textContent.trim().slice(0, 70), els: [c]}));
   return out;
 }
@@ -34,7 +38,7 @@ function apply(sec, n, animate) {
     const shown = i <= n;
     if (e.classList.contains('bu')) { e.classList.toggle('on', shown); e.classList.toggle('dim', shown && i < n && steps[n].code); }
     else e.style.display = shown ? '' : 'none'; /* inline: the book's own drawing resets class names */
-    if (shown && animate && i === n) { e.classList.remove('r-in'); e.offsetWidth; e.classList.add('r-in'); }
+    if (shown && animate && i === n) { e.classList.remove('r-in'); e.offsetWidth; e.classList.add('r-in'); if (s.open) e.open = true; }
   }));
   const det = sec.querySelector('details.f-code');
   if (det && steps.some((s, i) => s.code && i <= n)) det.open = true;
@@ -45,8 +49,8 @@ function apply(sec, n, animate) {
 function setup() {
   document.body.classList.toggle('r-on', isR());
   steps.forEach(st => st.els.forEach(e => { if (!e.classList.contains('bu')) e.style.display = ''; }));
-  if (!isR()) { hudEl.hidden = true; rail.hidden = true; return; }
-  page = cur; const sec = secOf(cur); if (!sec) return;
+  if (!isR()) { hudEl.hidden = true; rail.hidden = true; document.querySelector('main').style.marginLeft = ''; return; }
+  page = cur; room(); const sec = secOf(cur); if (!sec) return;
   steps = stepsOf(sec);
   const det = sec.querySelector('details.f-code');
   if (det) det.ontoggle = () => { if (det.open && (mem.get(cur) || 0) === 0 && steps[1] && steps[1].code) next(); };
@@ -95,7 +99,13 @@ function column() {
 }
 rail.addEventListener('click', e => { const a = e.target.closest('[data-step]'); if (a) { e.preventDefault(); jumpTo(+a.dataset.step); } });
 /* not on the cover: it uses the full width, and the journey is its own map */
-const hideRail = () => cur === 'cover' || bigMapInView() || innerWidth < 1200;
+const hideRail = () => cur === 'cover' || bigMapInView() || innerWidth < 1060;
+/* room for the column: on a screen narrower than 1260 px the page moves right, instead of the column covering it */
+function room() {
+  const m = document.querySelector('main'), off = (innerWidth - 860) / 2;
+  m.style.marginLeft = isR() && cur !== 'cover' && innerWidth >= 1060 && off < 230 ? '230px' : '';
+}
+addEventListener('resize', room);
 addEventListener('scroll', () => { if (isR()) rail.hidden = hideRail(); }, {passive: true});
 addEventListener('resize', column);
 
