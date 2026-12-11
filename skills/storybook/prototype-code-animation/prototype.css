@@ -1,0 +1,67 @@
+/* PROTOTYPE, throw away. Styles for prototype.js. */
+:root{--x-kw:#8a2bb9;--x-st:#a3480a;--x-ty:#1d5fa8;--x-fn:#7a5a00;--x-an:#8a5a00;--x-nu:#b0402c;--x-cm:#6b7088}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--x-kw:#d4a8ff;--x-st:#f0b37a;--x-ty:#7fb6ff;--x-fn:#e6d38a;--x-an:#ffc96b;--x-nu:#ff9e88;--x-cm:#8d90a8}}
+:root[data-theme=dark]{--x-kw:#d4a8ff;--x-st:#f0b37a;--x-ty:#7fb6ff;--x-fn:#e6d38a;--x-an:#ffc96b;--x-nu:#ff9e88;--x-cm:#8d90a8}
+.x-kw{color:var(--x-kw);font-weight:600}.x-st{color:var(--x-st)}.x-ty{color:var(--x-ty)}.x-fn{color:var(--x-fn)}
+.x-an{color:var(--x-an)}.x-nu{color:var(--x-nu)}.x-cm{color:var(--x-cm);font-style:italic}.x-p{color:var(--soft)}
+
+/* rows: line number, marker, text that wraps under itself */
+.px .pb{font:12px/1.55 var(--mono);padding:6px 0}
+.pl{display:grid;grid-template-columns:3.4em 1.3em minmax(0,1fr)}
+.pn{color:var(--mute);text-align:right;padding-right:.8em;user-select:none}.pm{color:var(--mute);user-select:none}
+.pt{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:10px}
+.p-add{background:var(--good-bg)}.p-del{background:var(--bad-bg)}
+.p-del .wd{background:color-mix(in srgb,var(--bad) 30%,transparent);border-radius:3px}
+.p-add .wd{background:color-mix(in srgb,var(--good) 32%,transparent);border-radius:3px}
+
+/* A and AB: build-up */
+.bu{display:none}
+.bu.on{display:block;animation:pv-in .35s ease-out both}
+[data-pv=A] .bu.on .pl{animation:pv-line .3s ease-out both;animation-delay:calc(var(--i) * 25ms + .15s)}
+.bu.dim{opacity:.45;transition:opacity .3s}.bu.dim:hover{opacity:1}
+.bubar .ball{font-size:12.5px;margin-left:6px}
+.morph.settled .rest{animation:pv-fade .3s ease-out both}
+@keyframes pv-fade{from{opacity:.3}}
+.bubar{display:flex;gap:10px;align-items:center;margin:10px 0}
+.bubar button,.mbar button{font:600 12.5px var(--sans);padding:5px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.bubar button:disabled{opacity:.4;cursor:default}
+@keyframes pv-in{from{opacity:0;transform:translateY(10px)}}
+@keyframes pv-line{from{opacity:0;transform:translateX(-8px)}}
+
+/* B: morph */
+.mbar{display:flex;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--tint)}
+.morph[data-state=before] .mbar [data-to=before],.morph[data-state=after] .mbar [data-to=after]{background:var(--accent-bg);border-color:var(--accent)}
+.mp{position:relative;margin:0;padding:10px 12px;font:12px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;transition:height .55s cubic-bezier(.3,.7,.2,1);overflow:hidden}
+.morph[data-state=before] .mp{background:color-mix(in srgb,var(--bad-bg) 45%,transparent)}
+.morph[data-state=after] .mp{background:color-mix(in srgb,var(--good-bg) 35%,transparent)}
+.mp .m-old{background:color-mix(in srgb,var(--bad) 22%,transparent);border-radius:3px}
+.mp .m-new{background:color-mix(in srgb,var(--good) 28%,transparent);border-radius:3px;transition:opacity .35s,background 1.2s 1s}
+.mp .m-new.m-wait{opacity:0}
+.mov{position:absolute;inset:0;pointer-events:none}
+.m-gone{position:absolute;white-space:pre;background:color-mix(in srgb,var(--bad) 30%,transparent);border-radius:3px;text-decoration:line-through;transition:opacity .35s,transform .35s}
+.m-gone.m-out{opacity:0;transform:translateY(-6px)}
+.px.grow.go .pl{animation:pv-line .3s ease-out both;animation-delay:calc(var(--i) * 25ms)}
+
+/* C: the journey so far */
+.pj-tl{list-style:none;margin:10px 0 0;padding:0 0 0 22px;position:relative}
+.pj-tl li{position:relative;padding:6px 0 10px}
+.pj-tl li::before{content:"";position:absolute;left:-16px;top:-6px;bottom:-6px;width:2px;background:color-mix(in srgb,var(--ink) 22%,var(--bg))}
+.pj-tl li:first-child::before{top:14px}.pj-tl li:last-child::before{bottom:auto;height:20px}
+.pj-tl .dot{position:absolute;left:-22px;top:11px;width:14px;height:14px;border-radius:50%;border:3px solid var(--c);background:var(--card);z-index:1}
+.pj-tl .t-grey .dot{width:8px;height:8px;left:-19px;top:14px;border-width:2px;border-style:dashed}
+.pj-tl .lbl{font-weight:600;color:var(--ink);text-decoration:none}.pj-tl .ln2{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.pj-tl .t-grey .lbl{font-weight:400;color:var(--soft)}
+.pj-tl .later{opacity:.35}
+.pj-tl details.tp{margin:4px 0 0;border:0;padding:0}.pj-tl details.tp summary{font-weight:400;font-size:13px;color:var(--soft)}
+.pj-tl .now .dot{box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 25%,transparent)}
+.pj-tl .now.go::before{transform-origin:top;animation:pv-wire .45s ease-out both}
+.pj-tl .now.go .dot{animation:pv-pop .35s .35s cubic-bezier(.3,1.6,.5,1) both}
+.pj-tl .now.go .px.tin{animation:pv-in .4s ease-out both;animation-delay:calc(.6s + var(--n) * .35s)}
+.pj-tl .now.go .px.tin .pl{animation:pv-line .3s ease-out both;animation-delay:calc(.75s + var(--n) * .35s + var(--i) * 20ms)}
+@keyframes pv-wire{from{transform:scaleY(0)}}
+@keyframes pv-pop{from{transform:scale(0)}}
+
+/* the switcher: obviously not part of the design */
+#pvbar{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:8px;background:#111;color:#fff;padding:6px 8px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:600 12.5px var(--sans)}
+#pvbar button{background:#333;color:#fff;border:0;border-radius:999px;width:28px;height:28px;cursor:pointer;font-size:16px}
+#pvbar span{padding:0 6px}
