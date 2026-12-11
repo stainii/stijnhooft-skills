@@ -35,17 +35,21 @@ One web page per session or branch, which you read page by page:
   with the target branch and why, and how to try the change by hand.
 
 Each page is mostly a picture: before and now side by side, a timeline, the user's screen. The
-text is short, in Simplified Technical English, with the words your project already uses. Under
-each page you can open:
+text is short, in Simplified Technical English, with the words your project already uses.
+
+A page of the journey tells its story one part at a time. First you see the title and the
+pictures. Press Space for the next part: each piece of code, then the folds below, then each
+review point. A fold opens as it appears. **Show all** shows the rest at once, and a page keeps
+what it showed while the book is open. Under each page you can open:
 
 - **Show me the code**: the real changed lines, taken from git, in colour. The words that changed
   inside a line are marked. Each piece says what it does, so you see which lines carry out the
   page. Above and below each piece, you can open the lines around it, 10 at a time. Changed
   comments come last. Each piece has three views: **Before**, **Diff** and **Now**. Diff shows
   both sides; Before and Now show one. Between Before and Now, the words slide to their new place.
+- **Why like this?**: the reason for each decision, who took it, and the alternatives.
 - **How is it tested**: the tests that cover this code (new, changed, existing), and what has no
   test. Tests that only follow a rename are one line.
-- **Why like this?**: the reason for each decision, who took it, and the alternatives.
 - **Who else uses this**: other code that uses the same names, per folder. That is where a change
   can break something far away.
 

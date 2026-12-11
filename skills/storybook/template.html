@@ -160,6 +160,12 @@ details ul{padding-left:18px;margin:6px 0}
 /* what a piece of code does, above it: the page says the intent, this ties it to the lines */
 .does{font:13.5px/1.5 var(--sans);color:var(--ink);padding:6px 10px;border-bottom:1px solid var(--line)}
 .code-h .cmt{float:right;font-family:var(--sans);color:var(--mute)}
+/* steps: the pill under what the page shows so far */
+.stepper{margin:18px auto 0;width:max-content;max-width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:5px 8px 5px 6px;background:var(--card)}
+.stepper button{font:600 13px var(--sans);border:0;background:none;color:var(--accent);cursor:pointer;padding:3px 8px;border-radius:999px}
+.page>details,.page>.check,.f-code>.code{scroll-margin:110px 0 120px}
+.stepper .s-next{background:var(--accent);color:var(--on-c)}
+.stepper kbd{font:600 11px var(--mono);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-right:2px;opacity:.85}
 /* review points: a card with a badge; ! decide, ✗ needs work, ? check, ✓ holds */
 .check{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:12px}
 .check>*{grid-column:2}
@@ -364,7 +370,7 @@ const WORDS_OF = {
     names: names => `The names: ${names}.`, onPage: link => `On ${link}:`, files: n => `${n} files`,
     renamed: 'renamed', followRename: (n, pairs) => `${n} test${n === 1 ? '' : 's'} only follow${n === 1 ? 's' : ''} the rename ${pairs}`,
     newTests: n => n === 1 ? 'new test' : 'new tests', comments: 'comments only',
-    view: {before: 'Before', diff: 'Diff', after: 'Now'},
+    view: {before: 'Before', diff: 'Diff', after: 'Now'}, space: 'Space', stepNext: 'next', stepOf: (n, all) => `${n} of ${all}`, showAll: 'Show all',
     moreUp: n => `↑ ${n} more line${n === 1 ? '' : 's'}`, moreDown: n => `↓ ${n} more line${n === 1 ? '' : 's'}`,
     gapLines: n => `⋯ ${n} line${n === 1 ? '' : 's'}`, notInBook: n => `⋯ ${n} line${n === 1 ? '' : 's'} not in this book`,
     heart: '❤ the heart', noLonger: 'This path no longer passes:', showCode: 'Show me the code', code: 'code',
@@ -404,7 +410,7 @@ const WORDS_OF = {
     names: names => `De namen: ${names}.`, onPage: link => `Op ${link}:`, files: n => `${n} bestanden`,
     renamed: 'hernoemd', followRename: (n, pairs) => `${n} test${n === 1 ? ' volgt' : 's volgen'} alleen de nieuwe naam ${pairs}`,
     newTests: n => n === 1 ? 'nieuwe test' : 'nieuwe tests', comments: 'alleen commentaar',
-    view: {before: 'Vroeger', diff: 'Verschil', after: 'Nu'},
+    view: {before: 'Vroeger', diff: 'Verschil', after: 'Nu'}, space: 'Spatie', stepNext: 'verder', stepOf: (n, all) => `${n} van ${all}`, showAll: 'Toon alles',
     moreUp: n => `↑ nog ${n} ${n === 1 ? 'regel' : 'regels'}`, moreDown: n => `↓ nog ${n} ${n === 1 ? 'regel' : 'regels'}`,
     gapLines: n => `⋯ ${n} ${n === 1 ? 'regel' : 'regels'}`, notInBook: n => `⋯ ${n} ${n === 1 ? 'regel' : 'regels'} niet in dit boek`,
     heart: '❤ het hart', noLonger: 'Dit pad komt hier niet meer langs:', showCode: 'Laat de code zien', code: 'code',
@@ -780,7 +786,7 @@ function page(p) {
   if (p.contract) h += `<div class="contract"><div class="lbl">${md(p.contract.label)}</div>${(p.contract.before || []).map(l => `<code class="d">${esc(l)}</code>`).join('')}${p.contract.after.map(l => `<code class="a">${esc(l)}</code>`).join('')}</div>`;
   const add = lineCount(x.code, '+'), del = lineCount(x.code, '-');
   h += fold(TXT.showCode + (add || del ? `<span class="tc">· <span class="add-n">+${add}</span> <span class="del-n">−${del}</span></span>` : ''), x.code.map(code).join(''), 'f-code');
-  h += tests(p, x) + why(p.why) + users(p, x);
+  h += why(p.why) + tests(p, x) + users(p, x);
   h += (p.checks || []).map(c => check(c, x.checkCode[c.id])).join('') + x.findings.map(f => check(f, f.view)).join('');
   return h + '</section>';
 }
@@ -1031,6 +1037,53 @@ function legend() {
     .map(m => `<span class="l-${m}"><i></i>${n(m)} ${words[m]}</span>`).join('') + `<span class="l-heart"><i></i>${TXT.heart}</span>` +
     `<span class="l-sev">${badge('decide')} ${TXT.decide} ${badge('fix')} ${TXT.fix} ${badge('check')} ${TXT.check} ${badge('holds')} ${TXT.holds}</span>`;
 }
+/* ---------- steps: a journey page shows itself one part at a time ---------- */
+/* First the title and the pictures. Then each piece of code, "Why like this?", "How is it tested", "Who else uses
+   this", and each review point. Space shows the next part; a fold opens as it appears. A page keeps what it showed
+   until the reader closes the book. The cover, "Behind the scenes" and the end page have no steps. */
+const SHOWN = new Map(), OPEN_ALL = new Set(), stepper = document.createElement('div');
+stepper.className = 'stepper';
+stepper.innerHTML = `<button type="button" class="s-next"><kbd>${TXT.space}</kbd> ${TXT.stepNext}</button><span class="s-pos"></span><button type="button" class="s-all">${TXT.showAll}</button>`;
+const stepped = id => allPages.some(p => p.id === id);
+function stepsOf(sec) {
+  const out = [], f = sec.querySelector(':scope > details.f-code');
+  if (f) f.querySelectorAll(':scope > .code').forEach(el => out.push({el, fold: f}));
+  sec.querySelectorAll(':scope > details.f-why, :scope > details.tests, :scope > details.users').forEach(el => out.push({el, fold: el}));
+  sec.querySelectorAll(':scope > .check').forEach(el => out.push({el}));
+  return out;
+}
+/* Shows the first n parts of the current page: the head, then n - 1 steps. A fold opens when its first part appears. */
+function showSteps(n, reveal = false) {
+  const sec = byId(cur);
+  if (!stepped(cur)) { stepper.remove(); return; }
+  const steps = stepsOf(sec), all = steps.length + 1;
+  n = Math.max(1, Math.min(n, all));
+  if (OPEN_ALL.delete(cur)) { n = all; steps.forEach((s, i) => { if (s.fold && i >= (SHOWN.get(cur) || 1) - 1) s.fold.open = true; }); }
+  SHOWN.set(cur, n);
+  steps.forEach((s, i) => s.el.style.display = i < n - 1 ? '' : 'none');
+  const f = sec.querySelector(':scope > details.f-code');
+  if (f) f.style.display = steps.some((s, i) => s.fold === f && i < n - 1) ? '' : 'none';
+  if (reveal) {
+    const s = steps[n - 2];
+    if (s.fold) s.fold.open = true;
+    s.el.scrollIntoView({block: 'nearest', behavior: still() ? 'auto' : 'smooth'});
+  }
+  if (n === all) { stepper.remove(); return; }
+  stepper.querySelector('.s-pos').textContent = TXT.stepOf(n, all);
+  sec.append(stepper);
+}
+const nextStep = () => { const n = SHOWN.get(cur) || 1; if (!stepped(cur) || n > stepsOf(byId(cur)).length) return false; showSteps(n + 1, true); return true; };
+/* Shows every part of a page. Its folds open, as they would one by one. The page may not be open yet: a link to a
+   review point opens its page first. */
+function showAll(id) {
+  if (!stepped(id)) return;
+  OPEN_ALL.add(id);
+  if (id === cur) showSteps(Infinity);
+}
+stepper.addEventListener('click', e => {
+  if (e.target.closest('.s-next')) nextStep();
+  if (e.target.closest('.s-all')) showAll(cur);
+});
 function draw() {
   sections.forEach(p => p.classList.toggle('on', p.dataset.id === cur));
   document.body.classList.toggle('cover-on', cur === 'cover');
@@ -1048,6 +1101,7 @@ function draw() {
   document.title = (cur === 'cover' ? '' : byId(cur).querySelector('h1').textContent.replace(' ' + TXT.heart, '') + ' · ') + D.title;
   if (cur === 'cover') drawCover();
   if (cur === 'end') drawEnd();
+  showSteps(SHOWN.get(cur) || 1);
 }
 /* The journey as rows, top to bottom: the end page, and the cover on a phone. */
 function journeyRows(pins) {
@@ -1077,11 +1131,14 @@ document.addEventListener('click', e => {
   const vb = e.target.closest('.views button'); if (vb) { setView(vb.closest('.code'), vb.dataset.view); return; }
   const t = e.target.closest('[data-go]'); if (t) { e.preventDefault(); go(t.dataset.go); return; }
   const a = e.target.closest('[data-go-pin]'); if (a) { e.preventDefault();
-    const c = document.querySelector(`[data-pin="${CSS.escape(a.dataset.goPin)}"]`); go(c.closest('.page').dataset.id); setTimeout(() => c.scrollIntoView({block: 'center'}), 50); return; }
+    const c = document.querySelector(`[data-pin="${CSS.escape(a.dataset.goPin)}"]`); const id = c.closest('.page').dataset.id; showAll(id); go(id); setTimeout(() => c.scrollIntoView({block: 'center'}), 50); return; }
 });
 document.getElementById('next').onclick = () => go(next());
 document.getElementById('prev').onclick = () => go(prev());
 document.addEventListener('keydown', e => {
+  /* Space shows the next part of the page, also from the summary of one of its folds; with no part left, it scrolls */
+  if (e.key === ' ' && !(e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) && !e.target.closest('input,textarea,select,button,a,[contenteditable],.map,.cmap')
+      && (!e.target.closest('summary') || e.target.closest('summary').parentElement.parentElement.classList.contains('page')) && nextStep()) { e.preventDefault(); return; }
   if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.target.closest('.map,.cmap,input,textarea,select,summary,[contenteditable]')) return;
   if (e.key === 'ArrowRight') go(next()); if (e.key === 'ArrowLeft') go(prev()); if (e.key === 'Home') go('cover'); });
 window.addEventListener('resize', () => requestAnimationFrame(() => { wires(); if (cur === 'cover') drawCover(); }));

@@ -83,8 +83,9 @@ class BrowserTest(unittest.TestCase):
         cls.pw.stop()
         cls.repo.close()
 
-    def open(self, width, height, page_id="cover", motion=False):
-        """Without motion, a click changes the page at once; with it, a view transition runs first."""
+    def open(self, width, height, page_id="cover", motion=False, steps=False):
+        """Without motion, a click changes the page at once; with it, a view transition runs first. Without steps,
+        the page shows all its parts at once."""
         page = self.browser.new_page(viewport={"width": width, "height": height},
                                      reduced_motion="no-preference" if motion else "reduce")
         errors = []
@@ -92,6 +93,8 @@ class BrowserTest(unittest.TestCase):
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
         page.goto(f"{self.url}#{page_id}")
         page.wait_for_timeout(100)
+        if not steps:
+            page.evaluate("document.querySelector('.stepper .s-all')?.click()")
         self.addCleanup(page.close)
         return page, errors
 
@@ -209,6 +212,7 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(page.inner_text(".page.on h1").strip())
         page.click("#theme")
+        page.click(".page.on .stepper .s-all")
         page.click(".page.on .check button[data-v=ok]")
         self.assertEqual(errors, [])
 
@@ -391,6 +395,57 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(page.get_attribute(code, "data-view"), "after")
 
 
+    # --- steps
+
+    SHOWN = """() => [...document.querySelectorAll('.page.on > details, .page.on > .check, .page.on .f-code > .code')]
+        .filter(e => e.offsetParent).map(e => e.classList.contains('code') ? 'code' : e.className.split(' ')[0])"""
+
+    def test_space_shows_a_journey_page_one_part_at_a_time_and_opens_each_fold(self):
+        page, errors = self.open(1280, 800, "discount", steps=True)
+        seen = [page.evaluate(self.SHOWN)]
+        self.assertEqual(page.inner_text(".page.on .stepper .s-pos"), "1 of 6")
+        while page.locator(".page.on .stepper").count():
+            page.keyboard.press(" ")
+            seen.append(page.evaluate(self.SHOWN))
+
+        self.assertEqual(seen[0], [])
+        self.assertEqual([s for s in seen[-1] if s != "f-code"], ["code", "f-why", "tests", "users", "check"])
+        self.assertEqual(page.eval_on_selector_all(".page.on > details", "ds => ds.map(d => d.open)"), [True] * 4)
+        self.assertEqual(errors, [])
+
+    def test_space_steps_from_the_summary_of_a_fold_and_scrolls_once_no_part_is_left(self):
+        page, _ = self.open(1280, 800, "discount", steps=True)
+        page.keyboard.press(" ")
+        page.focus(".page.on details.f-code > summary")
+        page.keyboard.press(" ")
+        self.assertEqual(page.inner_text(".page.on .stepper .s-pos"), "3 of 6")
+        self.assertTrue(page.eval_on_selector(".page.on details.f-code", "d => d.open"))
+
+        page.click(".page.on .stepper .s-all")
+        page.evaluate("window.scrollTo(0, 0); document.activeElement.blur()")
+        page.keyboard.press(" ")
+        page.wait_for_timeout(100)
+        self.assertGreater(page.evaluate("window.scrollY"), 0)
+
+    def test_a_page_keeps_what_it_showed_and_show_all_shows_the_rest(self):
+        page, _ = self.open(1280, 800, "discount", steps=True)
+        page.keyboard.press(" ")
+        page.keyboard.press(" ")
+        page.click("#next")
+        page.click("#prev")
+        self.assertEqual(page.inner_text(".page.on .stepper .s-pos"), "3 of 6")
+
+        page.click(".page.on .stepper .s-all")
+        self.assertEqual(page.locator(".stepper").count(), 0)
+        self.assertEqual(len(page.evaluate(self.SHOWN)), 6)
+
+    def test_the_cover_and_the_end_page_have_no_steps(self):
+        for page_id in ["cover", "behind", "end"]:
+            with self.subTest(page=page_id):
+                page, _ = self.open(1280, 800, page_id, steps=True)
+                self.assertEqual(page.locator(".stepper").count(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -525,6 +580,10 @@ class DutchBrowserTest(unittest.TestCase):
             with self.subTest(page=page_id):
                 page.goto(f"{self.url}#{page_id}")
                 page.wait_for_timeout(50)
+                text = page.inner_text("body")
+                for word in ["Show all", "Space next"]:
+                    self.assertNotIn(word, text)
+                page.evaluate("document.querySelector('.stepper .s-all')?.click()")
                 page.evaluate("document.querySelectorAll('.page.on details').forEach(d => d.open = true)")
                 text = page.inner_text("body")
                 for word in self.ENGLISH:
@@ -534,6 +593,7 @@ class DutchBrowserTest(unittest.TestCase):
         page = self.browser.new_page(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
         self.addCleanup(page.close)
         page.goto(f"{self.url}#discount")
+        page.click(".page.on .stepper .s-all")
         page.click(".page.on .check button[data-v=fix]")
         page.click('#bk .stop[data-go="end"]')
         tally = page.inner_text("#tally")
