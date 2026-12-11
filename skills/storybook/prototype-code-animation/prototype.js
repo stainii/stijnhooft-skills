@@ -3,11 +3,12 @@
    0: static, with syntax colours and word diff (the Q3 + Q4 baseline, no animation)
    A: build-up: Space shows the next piece, earlier pieces dim
    B: morph: each piece starts as the old code and turns into the new code, token by token
-   AB: build-up where each piece morphs, then settles into the word-diff view (Q10-Q14)
+   AB: build-up; each piece rests in Diff, and you click Before or Now: the other side's lines fold away,
+       and between Before and Now the code words slide. Nothing plays on its own.
    C: code along the journey (rejected: too big)
    Injected into a real book by inject.py. It reads the book's own globals: D, X, cur, colour, laneOf. */
 (() => {
-const VARIANTS = [['0', 'Static: colours + word diff'], ['A', 'Build-up'], ['B', 'Morph before → now'], ['AB', 'Build-up + morph, settles'], ['C', 'Code along the journey (rejected)']];
+const VARIANTS = [['0', 'Static: colours + word diff'], ['A', 'Build-up'], ['B', 'Morph before → now'], ['AB', 'Build-up + Before / Diff / Now'], ['C', 'Code along the journey (rejected)']];
 let V = new URLSearchParams(location.search).get('variant') || 'AB';
 const E = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
@@ -104,57 +105,56 @@ function planOf(v) {
   const ratio = all.length / Math.max(a.length, b.length, 1);
   return {mode: ratio < .3 ? 'fade' : 'morph', before, after, a, b, pairs: ratio < .3 ? [] : all.filter(([i]) => a[i][0].c !== 'cm')};
 }
+/* Three views, nothing plays on its own: Diff (the default) shows both sides. Before and Now fold the other
+   side's lines away. Between Before and Now the code words slide (mode morph), or cross-fade (mode fade);
+   in modes grow and comment the lines only fold. */
 function morphPiece(v) {
   const p = planOf(v);
-  if (p.mode === 'grow' || p.mode === 'comment')
-    return `<div class="code px grow" data-mode="${p.mode}">${head(v)}<div class="pb">${rowsHtml(rowsOf(v))}</div></div>`;
-  return `<div class="code px morph" data-mode="${p.mode}" data-ref="${E(v.ref)}">${head(v)}<div class="mbar"><button data-to="before">Before</button><button data-to="after">Now</button>${p.mode === 'fade' ? '<span class="mute">rewritten: fades, no morph</span>' : ''}</div><pre class="mp"></pre><div class="pb rest" hidden>${rowsHtml(rowsOf(v))}</div></div>`;
+  if (!v.diff) return pieceStatic(v);
+  return `<div class="code px morph" data-mode="${p.mode}" data-ref="${E(v.ref)}" data-view="diff">${head(v)}` +
+    `<div class="mbar"><button data-to="before">Before</button><button data-to="diff">Diff</button><button data-to="after">Now</button>` +
+    `${p.mode === 'fade' ? '<span class="mute">rewritten: fades</span>' : p.mode === 'comment' ? '<span class="mute">comments only: no slide</span>' : ''}</div>` +
+    `<div class="pb rows">${rowsHtml(rowsOf(v))}</div><pre class="mp" hidden></pre></div>`;
 }
-/* settle (Q13): when the morph to Now ends, the piece turns into the word-diff view, with line numbers */
-function setupMorph(el, v, settle) {
-  const {before, after, a, b, pairs} = planOf(v);
-  const ka = before.map((_, i) => 'o' + i), kb = after.map((_, i) => 'n' + i);
-  pairs.forEach(([i, j], n) => { ka[a[i][1]] = 'k' + n; kb[b[j][1]] = 'k' + n; });
-  const pre = el.querySelector('.mp'), rest = el.querySelector('.rest');
-  let state = 'before', timer = null;
-  const view = settled => { pre.hidden = settled; rest.hidden = !settled; el.classList.toggle('settled', settled); };
-  const show = s => { state = s; pre.innerHTML = morphHtml(s === 'before' ? before : after, s === 'before' ? ka : kb);
-    el.dataset.state = s; pre.querySelectorAll('[data-k^=o]').forEach(s => s.classList.add('m-old')); pre.querySelectorAll('[data-k^=n]').forEach(s => s.classList.add('m-new')); };
-  function go(to) {
-    if (to === state && !(settle && to === 'after' && pre.hidden)) return;
-    clearTimeout(timer);
-    if (pre.hidden) { view(false); show('after'); }
-    if (to === state) return;
+function setupMorph(el, v) {
+  const pl = planOf(v), rows = el.querySelector('.rows'), pre = el.querySelector('.mp');
+  const slides = pl.mode === 'morph' || pl.mode === 'fade';
+  let ka, kb;
+  if (slides) { ka = pl.before.map((_, i) => 'o' + i); kb = pl.after.map((_, i) => 'n' + i);
+    pl.pairs.forEach(([i, j], n) => { ka[pl.a[i][1]] = 'k' + n; kb[pl.b[j][1]] = 'k' + n; }); }
+  let busy = false;
+  const paint = s => { pre.innerHTML = morphHtml(s === 'before' ? pl.before : pl.after, s === 'before' ? ka : kb);
+    pre.querySelectorAll('[data-k^=o]').forEach(x => x.classList.add('m-old')); pre.querySelectorAll('[data-k^=n]').forEach(x => x.classList.add('m-new')); };
+  function slide(from, to, done) {
+    paint(from); rows.hidden = true; pre.hidden = false;
     const o = pre.getBoundingClientRect(), pos = {}, h0 = pre.offsetHeight;
-    pre.querySelectorAll('[data-k]').forEach(s => { const r = s.getBoundingClientRect(); pos[s.dataset.k] = {x: r.left - o.left, y: r.top - o.top}; });
-    const gone = [...pre.querySelectorAll(to === 'after' ? '[data-k^=o]' : '[data-k^=n]')].map(s => ({s, p: pos[s.dataset.k]}));
-    show(to);
-    const h1 = pre.offsetHeight;
-    pre.style.height = h0 + 'px';
+    pre.querySelectorAll('[data-k]').forEach(x => { const r = x.getBoundingClientRect(); pos[x.dataset.k] = {x: r.left - o.left, y: r.top - o.top}; });
+    const gone = [...pre.querySelectorAll(to === 'after' ? '[data-k^=o]' : '[data-k^=n]')].map(x => ({x, p: pos[x.dataset.k]}));
+    paint(to);
+    const h1 = pre.offsetHeight; pre.style.height = h0 + 'px';
     const ov = document.createElement('div'); ov.className = 'mov'; pre.appendChild(ov);
-    gone.forEach(({s, p}) => { const c = s.cloneNode(true); c.className += ' m-gone'; c.style.left = p.x + 'px'; c.style.top = p.y + 'px'; ov.appendChild(c); });
+    gone.forEach(({x, p}) => { const c = x.cloneNode(true); c.className += ' m-gone'; c.style.left = p.x + 'px'; c.style.top = p.y + 'px'; ov.appendChild(c); });
     const r0 = pre.getBoundingClientRect();
-    const kept = [...pre.querySelectorAll('[data-k^=k]')].map(s => { const r = s.getBoundingClientRect(), p = pos[s.dataset.k];
-      return {s, dx: p.x - (r.left - r0.left), dy: p.y - (r.top - r0.top)}; });
+    const kept = [...pre.querySelectorAll('[data-k^=k]')].map(x => { const r = x.getBoundingClientRect(), p = pos[x.dataset.k];
+      return {x, dx: p.x - (r.left - r0.left), dy: p.y - (r.top - r0.top)}; });
     const fresh = [...pre.querySelectorAll(to === 'after' ? '[data-k^=n]' : '[data-k^=o]')];
-    kept.forEach(({s, dx, dy}) => { s.style.display = 'inline-block'; s.style.transform = `translate(${dx}px,${dy}px)`; });
-    fresh.forEach(s => s.classList.add('m-wait'));
-    pre.offsetHeight; /* reflow: start the transitions from the old places */
+    kept.forEach(({x, dx, dy}) => { x.style.display = 'inline-block'; x.style.transform = `translate(${dx}px,${dy}px)`; });
+    fresh.forEach(x => x.classList.add('m-wait'));
+    pre.offsetHeight;
     requestAnimationFrame(() => {
       ov.querySelectorAll('.m-gone').forEach(c => c.classList.add('m-out'));
-      setTimeout(() => {
-        pre.style.height = h1 + 'px';
-        kept.forEach(({s}) => { s.style.transition = 'transform .55s cubic-bezier(.3,.7,.2,1)'; s.style.transform = ''; });
-      }, 220);
-      setTimeout(() => fresh.forEach((s, i) => { s.style.transitionDelay = Math.min(i * 12, 300) + 'ms'; s.classList.remove('m-wait'); }), kept.length ? 600 : 300);
-      timer = setTimeout(() => { ov.remove(); pre.style.height = ''; kept.forEach(({s}) => { s.style.display = ''; s.style.transition = ''; });
-        if (settle && to === 'after') view(true); }, 1700);
+      setTimeout(() => { pre.style.height = h1 + 'px'; kept.forEach(({x}) => { x.style.transition = 'transform .55s cubic-bezier(.3,.7,.2,1)'; x.style.transform = ''; }); }, 200);
+      setTimeout(() => fresh.forEach((x, i) => { x.style.transitionDelay = Math.min(i * 10, 250) + 'ms'; x.classList.remove('m-wait'); }), kept.length ? 550 : 250);
+      setTimeout(() => { pre.style.height = ''; pre.hidden = true; ov.remove(); rows.hidden = false; done(); }, 1400);
     });
   }
-  el.querySelector('.mbar').onclick = e => { const t = e.target.dataset.to; if (t) go(t); };
-  view(false); show('before');
-  el._play = () => { clearTimeout(timer); view(false); show('before'); timer = setTimeout(() => go('after'), 500); };
-  el._now = () => { clearTimeout(timer); show('after'); view(!!settle); };
+  el.querySelector('.mbar').onclick = e => {
+    const to = e.target.dataset.to, from = el.dataset.view; if (!to || to === from || busy) return;
+    if (slides && from !== 'diff' && to !== 'diff') {
+      busy = true; rows.classList.add('instant'); el.dataset.view = to; rows.offsetHeight; rows.classList.remove('instant');
+      slide(from, to, () => { busy = false; });
+    } else el.dataset.view = to; /* CSS folds the other side's lines away, or back */
+  };
 }
 
 /* ---------- C: the journey so far ---------- */
@@ -189,7 +189,7 @@ function render() {
     else if (V === 'AB') body = x.code.map(v => `<div class="bu">${morphPiece(v)}</div>`).join('') + bubar;
     else body = journeyHtml(pid);
     det.innerHTML = sum + body;
-    det.querySelectorAll('.morph').forEach(el => setupMorph(el, x.code.find(v => v.ref === el.dataset.ref), V === 'AB'));
+    det.querySelectorAll('.morph').forEach(el => setupMorph(el, x.code.find(v => v.ref === el.dataset.ref)));
     /* Q11: the build-up starts when you open the fold; Q14: a page keeps what you already showed */
     det.open = !BUILD(); det.ontoggle = null;
     if (BUILD()) {
@@ -201,10 +201,7 @@ function render() {
   });
   document.body.dataset.pv = V;
 }
-function play(bu) {
-  const m = bu.querySelector('.morph'); if (m) m._play();
-  const g = bu.querySelector('.grow'); if (g) { g.classList.remove('go'); g.offsetHeight; g.classList.add('go'); }
-}
+function play(bu) { /* nothing plays on its own: the piece fades in, in its Diff view */ }
 function count(sec) {
   const ps = [...sec.querySelectorAll('.bu')], k = ps.filter(p => p.classList.contains('on')).length;
   sec.querySelector('.bcount').textContent = `${k} of ${ps.length}`;
@@ -219,12 +216,11 @@ function step(sec) {
   return true;
 }
 function showAll(sec) {
-  sec.querySelectorAll('.bu').forEach(b => { b.classList.add('on'); b.classList.remove('dim'); const m = b.querySelector('.morph'); if (m) m._now(); });
+  sec.querySelectorAll('.bu').forEach(b => { b.classList.add('on'); b.classList.remove('dim'); });
   count(sec);
 }
 function onShow(pid) {
   const sec = document.querySelector(`.page[data-id="${CSS.escape(pid)}"]`); if (!sec) return;
-  if (V === 'B') { sec.querySelectorAll('.morph').forEach(el => el._play && el._play()); sec.querySelectorAll('.grow').forEach(g => { g.classList.remove('go'); g.offsetHeight; g.classList.add('go'); }); }
   if (V === 'C') { sec.querySelectorAll('.t-stop.now').forEach(li => { li.classList.remove('go'); li.offsetHeight; li.classList.add('go'); }); }
 }
 

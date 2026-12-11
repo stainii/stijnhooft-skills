@@ -20,8 +20,21 @@
 [data-pv=A] .bu.on .pl{animation:pv-line .3s ease-out both;animation-delay:calc(var(--i) * 25ms + .15s)}
 .bu.dim{opacity:.45;transition:opacity .3s}.bu.dim:hover{opacity:1}
 .bubar .ball{font-size:12.5px;margin-left:6px}
-.morph.settled .rest{animation:pv-fade .3s ease-out both}
-@keyframes pv-fade{from{opacity:.3}}
+/* AB: three views. Each line is a grid row that can fold to 0. */
+.rows .pl{grid-template-rows:1fr;transition:grid-template-rows .35s ease,opacity .3s,background-color .35s}
+.rows .pl>span{min-height:0;overflow:hidden}
+.rows .wd{transition:background-color .35s}
+.rows .pm{transition:opacity .3s}
+.rows.instant .pl,.rows.instant .wd,.rows.instant .pm{transition:none}
+[data-view=before] .rows .p-add,[data-view=after] .rows .p-del{grid-template-rows:0fr;opacity:0}
+[data-view=before] .rows .p-del,[data-view=after] .rows .p-add{background-color:transparent}
+[data-view=before] .rows .wd,[data-view=after] .rows .wd{background-color:transparent}
+[data-view=before] .rows .pm,[data-view=after] .rows .pm{opacity:0}
+[data-view=before] .rows .pn{visibility:hidden}
+.morph[data-view=before] .mbar [data-to=before],.morph[data-view=diff] .mbar [data-to=diff],.morph[data-view=after] .mbar [data-to=after]{background:var(--accent-bg);border-color:var(--accent)}
+.mbar .mute{align-self:center;font-size:12px;margin-left:6px}
+/* the slide runs in a plain block, lined up with the text of the rows: same font, same left edge */
+.morph .mp{padding:6px 10px 6px 4.7em;background:none!important}
 .bubar{display:flex;gap:10px;align-items:center;margin:10px 0}
 .bubar button,.mbar button{font:600 12.5px var(--sans);padding:5px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 .bubar button:disabled{opacity:.4;cursor:default}
