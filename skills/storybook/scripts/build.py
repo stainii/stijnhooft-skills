@@ -43,19 +43,79 @@ def comments_only(v):
     return any(t.strip() for t in changed) and all(not scan.code_only(path, t).strip() for t in changed)
 
 
+CONTEXT = 20  # lines of the file above and below each piece, folded: the reviewer opens them 10 at a time
+
+
+def rows_between(source, path, lo, hi):
+    """The rows of a file from line lo to line hi (as it is now): diff rows for a changed file, so a removed line
+    near a piece shows too."""
+    if lo > hi:
+        return []
+    if path in source.changed:
+        return [[m, t, "" if m == "-" else pos] for m, t, pos in source.diff(path) if lo <= pos <= hi]
+    return [[" ", t, lo + i] for i, t in enumerate((source.text(path) or [])[lo - 1:hi])]
+
+
+def with_context(source, span, v):
+    """The view, with up to CONTEXT lines of the file above and below it: the code around a piece that the reviewer
+    may need to read it. A deleted file has no lines now, so its pieces get none."""
+    if span.path in source.changed and source.changed[span.path]["status"] == "D":
+        return v
+    size = len(source.text(span.path) or [])
+    a, b = max(span.start, 1), min(span.end, size)
+    if a > 1:
+        v["above"] = rows_between(source, span.path, max(1, a - CONTEXT), a - 1)
+    if b < size:
+        v["below"] = rows_between(source, span.path, b + 1, min(size, b + CONTEXT))
+    return v
+
+
+def merged(source, pieces):
+    """Next pieces of the same file, each below the one before, become one piece with parts. A piece of changed
+    comments stays apart, as it comes last. The lines between two parts become their context: all of them when the
+    gap is small, else CONTEXT lines on each side and a count ("skip") of the lines the book leaves out."""
+    groups = []
+    for v, span in pieces:
+        last = groups[-1] if groups else None
+        prev = last and last["parts"][-1]
+        if last and last["path"] == span.path and span.start > last["end"] and prev.get("comments") == v.get("comments"):
+            gap = span.start - last["end"] - 1
+            if gap <= 2 * CONTEXT:
+                v.pop("above", None)
+                prev["below"] = rows_between(source, span.path, last["end"] + 1, span.start - 1)
+            else:
+                prev["skip"] = gap - 2 * CONTEXT
+            last["parts"].append(v)
+            last["end"] = span.end
+        else:
+            groups.append({"path": span.path, "start": span.start, "end": span.end, "parts": [v]})
+    out = []
+    for g in groups:
+        if len(g["parts"]) == 1:
+            out.append(g["parts"][0])
+            continue
+        piece = {"ref": f"{g['path']}:{g['start']}-{g['end']}", "parts": g["parts"]}
+        if all(p.get("comments") for p in g["parts"]):
+            piece["comments"] = True
+        out.append(piece)
+    return out
+
+
 def page_code(page, source):
-    """The views of a page's code, each with what it does. The code that does the work comes first, and changed
-    comments come last: the reviewer meets the behaviour before its description."""
+    """The views of a page's code, each with what it does and the lines around it. The code that does the work comes
+    first, and changed comments come last: the reviewer meets the behaviour before its description. Next pieces of
+    the same file become one piece."""
     notes = page.get("does") or []
     views = []
     for i, ref in enumerate(page.get("code", [])):
-        v = view(source, Span.parse(ref))
+        span = Span.parse(ref)
+        v = with_context(source, span, view(source, span))
         if i < len(notes) and notes[i]:
             v["does"] = notes[i]
         if comments_only(v):
             v["comments"] = True
-        views.append(v)
-    return [v for v in views if not v.get("comments")] + [v for v in views if v.get("comments")]
+        views.append((v, span))
+    return merged(source, [x for x in views if not x[0].get("comments")] + [x for x in views if x[0].get("comments")])
 
 
 TOKEN = re.compile(r"\w+|[^\w\s]")

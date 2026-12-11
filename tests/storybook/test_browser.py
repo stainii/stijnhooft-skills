@@ -7,7 +7,7 @@ Without them, the tests skip.
 import unittest
 
 from helpers import GitSandbox
-from test_storybook import ORDER, ORDER_BASE, ORDER_NOW, ORDER_TEST, TEST_BASE, TEST_NOW, book, lines_book
+from test_storybook import ORDER, ORDER_BASE, ORDER_NOW, ORDER_TEST, TEST_BASE, TEST_NOW, book, lines_book, said
 
 try:
     from playwright.sync_api import sync_playwright
@@ -29,11 +29,11 @@ def full_book():
               "next": "Coupons, on top of this branch.", "stacksOn": "prices"},
         journey=[
             {"id": "order", "g": "When", "label": "You order", "layer": "Shop", "title": "You order for 200 euro",
-             "code": [f"{ORDER}:6-8"], "symbols": ["total"]},
+             "code": said(f"{ORDER}:6-8"), "symbols": ["total"]},
             {"grey": "Checkout", "at": f"{ORDER}:5-5", "layer": "API"},
             {"gone": "Old price check", "was": ORDER, "layer": "API"},
             {"id": "discount", "g": "Then", "label": "Discount", "layer": "Domain",
-             "title": "The order gets 10 euro off", "code": [f"{ORDER}:10-12"], "symbols": ["discount"],
+             "title": "The order gets 10 euro off", "code": said(f"{ORDER}:10-12"), "symbols": ["discount"],
              "pictures": [{"label": "Before", "tone": "before", "timeline": {
                  "from": "2026-03-01", "to": "2026-04-30",
                  "arrows": [{"from": "2026-03-01", "to": "2026-03-04", "text": "+3 → 4 Mar, already past", "tone": "bad"}],
@@ -42,14 +42,14 @@ def full_book():
              "checks": [{"id": "edge", "sev": "med", "kind": "assumption", "title": "Is 100 euro itself a big order?",
                          "ask": "Your decision: keep > 100, or use >= 100?"}]},
             {"id": "extra", "g": "Then", "label": "Extra code", "layer": "Shop", "title": "One more method",
-             "code": [f"{ORDER}:14-16"]},
+             "code": said(f"{ORDER}:6-8", f"{ORDER}:14-16")},
         ],
         branches=[{"id": "small", "from": "discount", "label": "A small order",
                    "pages": [{"id": "small-1", "g": "Given", "label": "Small", "title": "50 euro gets nothing off",
-                              "code": [f"{ORDER}:10-12"]}]},
+                              "code": said(f"{ORDER}:10-12")}]},
                   {"id": "gift", "from": "extra", "label": "A gift card instead of money",
                    "pages": [{"id": "gift-1", "g": "Given", "label": "Gift", "title": "A gift card pays",
-                              "code": [f"{ORDER}:14-16"]}]}],
+                              "code": said(f"{ORDER}:14-16")}]}],
         tryIt=[{"do": "Put 200 euro of books in the cart, and pay.", "expect": "The total is 190 euro.",
                 "page": "discount"},
                {"do": "Put 50 euro of books in the cart.", "expect": "The total stays 50 euro."}],
@@ -300,6 +300,52 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(page.get_attribute(".c-plan .pl.done a", "href"), "https://example.com/1")
         self.assertEqual(page.inner_text(".c-plan .pnext"), "Next step: Coupons, on top of this branch. Builds on prices.")
 
+
+    # --- code that is easy to read
+
+    def open_code(self, page_id, width=1280, height=800):
+        page, errors = self.open(width, height, page_id)
+        page.eval_on_selector(".page.on details.f-code", "d => d.open = true")
+        return page, errors
+
+    def test_code_has_syntax_colours_and_marks_the_words_that_changed(self):
+        page, errors = self.open_code("order")
+
+        self.assertEqual(page.eval_on_selector_all(".page.on .p-add .wd", "ws => ws.map(w => w.textContent).join('')"), "-discount(price)}")  # git also counts the brace below as new
+        self.assertGreater(page.locator(".page.on .code .x-kw").count(), 0)
+        self.assertEqual(page.locator(".page.on .p-del .wd").count(), 0)  # "return price;" keeps every word
+        self.assertEqual(errors, [])
+
+    def test_the_lines_around_a_piece_are_folded_and_open_10_at_a_time(self):
+        page, _ = self.open_code("discount")
+        up = ".page.on .around[data-kind=up]"
+
+        self.assertEqual(page.locator(f"{up} .cl:visible").count(), 0)
+        self.assertEqual(page.inner_text(f"{up} .more"), "↑ 10 more lines")
+        page.click(f"{up} .more")
+        self.assertEqual(page.locator(f"{up} .cl:visible").count(), 10)
+        self.assertEqual(page.locator(f"{up} .more").count(), 0)
+        self.assertEqual(page.inner_text(".page.on .around[data-kind=down] .more"), "↓ 5 more lines")
+
+    def test_next_pieces_of_one_file_show_as_one_piece_with_the_lines_between_folded(self):
+        page, _ = self.open_code("extra")
+
+        self.assertEqual(page.locator(".page.on .f-code .code").count(), 1)
+        self.assertEqual(page.locator(".page.on .f-code .code .rows").count(), 2)
+        self.assertEqual(page.inner_text(".page.on .around[data-kind=gap] .more"), "⋯ 5 lines")
+
+    def test_a_long_line_wraps_inside_the_piece(self):
+        page, _ = self.open_code("order", 375, 812)
+
+        widths = page.eval_on_selector_all(".page.on .code", "cs => cs.map(c => c.scrollWidth - c.clientWidth)")
+        self.assertEqual(widths, [0] * len(widths))
+
+    def test_the_page_title_gets_no_focus_ring_when_the_book_moves_focus_to_it(self):
+        page, _ = self.open(1280, 800, "order")
+        page.keyboard.press("ArrowRight")
+
+        self.assertEqual(page.evaluate("document.activeElement.tagName"), "H1")
+        self.assertEqual(page.evaluate("getComputedStyle(document.activeElement).outlineStyle"), "none")
 
 if __name__ == "__main__":
     unittest.main()

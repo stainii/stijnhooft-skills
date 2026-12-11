@@ -14,17 +14,22 @@
 --l0:#2563eb;--l1:#7c3aed;--l2:#0f766e;--l3:#be185d;--l4:#0369a1;--l5:#4f46e5;--l6:#475569;--on-c:#fff;
 --s-decide:#d93036;--s-decide-fg:#fff;--s-check:#e8a317;--s-check-fg:#3d2a00;--s-holds:#0b7a52;--s-holds-fg:#fff;
 --s-fix:var(--s-decide);--s-fix-fg:var(--s-decide-fg);
+--x-kw:#8a2bb9;--x-st:#a3480a;--x-ty:#1d5fa8;--x-fn:#6b5300;--x-an:#5b5fc7;--x-nu:#b0402c;--x-cm:#6b7088;
 --mono:ui-monospace,SFMono-Regular,Menlo,monospace;--sans:ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif;--serif:ui-serif,Georgia,serif}
 /* dark follows the system, unless the reader picked a theme with the toggle */
 :root{color-scheme:light}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+/* the book moves focus to a page's title for screen readers; the title is not a control, so it gets no ring */
+h1[tabindex="-1"]:focus{outline:none}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#16171f;--card:#1f2029;--ink:#ecebf3;--soft:#b6b8cc;--mute:#8d90a8;--line:#34364a;--tint:#262836;
 --accent:#b9a2ff;--accent-bg:#2c2350;--bad:#ff9b9e;--bad-bg:#4a1a1d;--good:#7fdcb2;--good-bg:#123a2a;--warn:#ffc96b;--warn-bg:#3e2c08;--br:#f59ac9;--br-bg:#47173a;
 --l0:#6aa5ff;--l1:#a98bff;--l2:#3fd3bf;--l3:#f472b6;--l4:#38bdf8;--l5:#818cf8;--l6:#94a3b8;--on-c:#16171f;
+--x-kw:#d4a8ff;--x-st:#f0b37a;--x-ty:#7fb6ff;--x-fn:#e6d38a;--x-an:#a5a8ff;--x-nu:#ff9e88;--x-cm:#8d90a8;
 --s-decide:#ff7a7e;--s-decide-fg:#2a0a0b;--s-check:#ffc04d;--s-check-fg:#3d2a00;--s-holds:#4fd69c;--s-holds-fg:#062b1d}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#16171f;--card:#1f2029;--ink:#ecebf3;--soft:#b6b8cc;--mute:#8d90a8;--line:#34364a;--tint:#262836;
 --accent:#b9a2ff;--accent-bg:#2c2350;--bad:#ff9b9e;--bad-bg:#4a1a1d;--good:#7fdcb2;--good-bg:#123a2a;--warn:#ffc96b;--warn-bg:#3e2c08;--br:#f59ac9;--br-bg:#47173a;
 --l0:#6aa5ff;--l1:#a98bff;--l2:#3fd3bf;--l3:#f472b6;--l4:#38bdf8;--l5:#818cf8;--l6:#94a3b8;--on-c:#16171f;
+--x-kw:#d4a8ff;--x-st:#f0b37a;--x-ty:#7fb6ff;--x-fn:#e6d38a;--x-an:#a5a8ff;--x-nu:#ff9e88;--x-cm:#8d90a8;
 --s-decide:#ff7a7e;--s-decide-fg:#2a0a0b;--s-check:#ffc04d;--s-check-fg:#3d2a00;--s-holds:#4fd69c;--s-holds-fg:#062b1d}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}
@@ -119,12 +124,25 @@ details ul{padding-left:18px;margin:6px 0}
 .code{margin:8px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .code-h{font:12px var(--mono);background:var(--tint);padding:4px 10px}
 .code-h a{text-decoration:none}
-.code pre{margin:0;padding:8px 10px;font:12px/1.45 var(--mono);overflow-x:auto}
-.ln{display:inline-block;width:3.2em;color:var(--mute);user-select:none}
-.add{background:var(--good-bg)}.del{background:var(--bad-bg)}.ctx{color:var(--soft)}
-.gap{display:block;color:var(--mute);text-align:center}
+/* a line of code: its number, + or −, and its text, which wraps under itself */
+.code .pb{font:12px/1.5 var(--mono);padding:4px 0}
+.cl{display:grid;grid-template-columns:3.4em 1.3em minmax(0,1fr)}
+.cl-n{color:var(--mute);text-align:right;padding-right:.8em;user-select:none}.cl-m{color:var(--mute);user-select:none}
+.cl-t{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:10px}
+.p-ctx .cl-t{color:var(--soft)}.p-add{background:var(--good-bg)}.p-del{background:var(--bad-bg)}
+/* the words that changed inside a line */
+.p-del .wd{background:color-mix(in srgb,var(--bad) 30%,transparent);border-radius:3px}
+.p-add .wd{background:color-mix(in srgb,var(--good) 32%,transparent);border-radius:3px}
+/* syntax colours: never the status colours red, amber and green */
+.x-kw{color:var(--x-kw);font-weight:600}.x-st{color:var(--x-st)}.x-ty{color:var(--x-ty)}.x-fn{color:var(--x-fn)}
+.x-an{color:var(--x-an)}.x-nu{color:var(--x-nu)}.x-cm{color:var(--x-cm);font-style:italic}
+/* the lines around a piece, folded: a bar opens 10 at a time */
+.cl[hidden]{display:none}
+.more{display:block;width:100%;text-align:left;font:12px var(--mono);color:var(--accent);background:var(--tint);border:0;border-block:1px solid var(--line);padding:2px 10px 2px 4.7em;cursor:pointer}
+.more:disabled{color:var(--mute);cursor:default}
+.code .does+.does,.code .rows+.does,.code .more+.does{border-top:1px solid var(--line)}
 /* what a piece of code does, above it: the page says the intent, this ties it to the lines */
-.does{font-size:13.5px;color:var(--ink);padding:6px 10px;border-bottom:1px solid var(--line)}
+.does{font:13.5px/1.5 var(--sans);color:var(--ink);padding:6px 10px;border-bottom:1px solid var(--line)}
 .code-h .cmt{float:right;font-family:var(--sans);color:var(--mute)}
 /* review points: a card with a badge; ! decide, ✗ needs work, ? check, ✓ holds */
 .check{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:12px}
@@ -330,6 +348,8 @@ const WORDS_OF = {
     names: names => `The names: ${names}.`, onPage: link => `On ${link}:`, files: n => `${n} files`,
     renamed: 'renamed', followRename: (n, pairs) => `${n} test${n === 1 ? '' : 's'} only follow${n === 1 ? 's' : ''} the rename ${pairs}`,
     newTests: n => n === 1 ? 'new test' : 'new tests', comments: 'comments only',
+    moreUp: n => `↑ ${n} more line${n === 1 ? '' : 's'}`, moreDown: n => `↓ ${n} more line${n === 1 ? '' : 's'}`,
+    gapLines: n => `⋯ ${n} line${n === 1 ? '' : 's'}`, notInBook: n => `⋯ ${n} line${n === 1 ? '' : 's'} not in this book`,
     heart: '❤ the heart', noLonger: 'This path no longer passes:', showCode: 'Show me the code', code: 'code',
     problem: 'The problem', otherPaths: 'Other paths', otherPathsCover: 'Other paths:', toHeart: 'Ride to the heart →', unchanged: 'unchanged',
     beforeNow: 'Before and now',
@@ -367,6 +387,8 @@ const WORDS_OF = {
     names: names => `De namen: ${names}.`, onPage: link => `Op ${link}:`, files: n => `${n} bestanden`,
     renamed: 'hernoemd', followRename: (n, pairs) => `${n} test${n === 1 ? ' volgt' : 's volgen'} alleen de nieuwe naam ${pairs}`,
     newTests: n => n === 1 ? 'nieuwe test' : 'nieuwe tests', comments: 'alleen commentaar',
+    moreUp: n => `↑ nog ${n} ${n === 1 ? 'regel' : 'regels'}`, moreDown: n => `↓ nog ${n} ${n === 1 ? 'regel' : 'regels'}`,
+    gapLines: n => `⋯ ${n} ${n === 1 ? 'regel' : 'regels'}`, notInBook: n => `⋯ ${n} ${n === 1 ? 'regel' : 'regels'} niet in dit boek`,
     heart: '❤ het hart', noLonger: 'Dit pad komt hier niet meer langs:', showCode: 'Laat de code zien', code: 'code',
     problem: 'Het probleem', otherPaths: 'Andere paden', otherPathsCover: 'Andere paden:', toHeart: 'Naar het hart →', unchanged: 'ongewijzigd',
     beforeNow: 'Vroeger en nu',
@@ -456,18 +478,154 @@ function panel(p) {
 }
 const pictures = ps => ps && ps.length ? `<div class="pics">${ps.map(panel).join('')}</div>` : '';
 
-/* ---------- code ---------- */
+/* ---------- code: colours, the words that changed, and the lines around a piece ---------- */
+/* A small lexer per kind of file, with no dependency: it tells keywords, strings, comments, names and numbers apart.
+   It is not a parser. A file of another kind gets no colours. */
+const KW = {
+  c: new Set(('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for if ' +
+    'implements import instanceof int interface long native new package private protected public return short static super switch synchronized this ' +
+    'throw throws transient try void volatile while var val fun object companion data sealed open override internal lateinit when is in out by ' +
+    'let function export from as async await of type typeof keyof readonly declare namespace module yield record permits null true false undefined').split(' ')),
+  py: new Set(('False None True and as assert async await break class continue def del elif else except finally for from global if import in is ' +
+    'lambda nonlocal not or pass raise return try while with yield self match case').split(' ')),
+  sql: new Set(('select from where and or not insert into values update set delete create alter drop table index view primary key foreign references ' +
+    'join left right inner outer on group by order having limit offset as distinct union all null is in exists between like case when then else end ' +
+    'default constraint unique check add column if begin commit rollback with returning true false').split(' ')),
+  json: new Set(['true', 'false', 'null']), yaml: new Set(['true', 'false', 'null', 'yes', 'no', 'on', 'off']),
+};
+const LANG_OF = {java: 'c', kt: 'c', kts: 'c', ts: 'c', tsx: 'c', mts: 'c', cts: 'c', js: 'c', jsx: 'c', mjs: 'c', cjs: 'c',
+  py: 'py', sql: 'sql', json: 'json', yml: 'yaml', yaml: 'yaml', md: 'md'};
+const langOf = ref => LANG_OF[((ref.replace(/:[\d-]+$/, '').match(/\.(\w+)$/) || [])[1] || '').toLowerCase()];
+const STRING = {sql: /^'(?:[^']|'')*'?/, json: /^"(?:[^"\\]|\\.)*"?/, other: /^("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|`(?:[^`\\]|\\.)*`?)/};
+/* The tokens of one line: [{t, c}], c a colour class or ''. st carries an open block comment or string to the next line. */
+function lex(text, lang, st) {
+  if (!lang) return [{t: text, c: ''}];
+  const out = [], push = (t, c) => t && out.push({t, c});
+  if (lang === 'md') {
+    if (/^\s*#/.test(text)) return [{t: text, c: 'kw'}];
+    text.split(/(`[^`]*`)/).forEach(t => push(t, t[0] === '`' ? 'st' : ''));
+    return out;
+  }
+  const code = lang === 'c' || lang === 'py';
+  let i = 0, m;
+  while (i < text.length) {
+    const r = text.slice(i);
+    if (st.end) {
+      const e = text.indexOf(st.end, i), to = e < 0 ? text.length : e + st.end.length;
+      push(text.slice(i, to), st.cls); i = to; if (e >= 0) st.end = null; continue;
+    }
+    if ((lang === 'c' && r.startsWith('//')) || (lang === 'sql' && r.startsWith('--')) ||
+        ((lang === 'py' || lang === 'yaml') && r[0] === '#' && (i === 0 || /\s/.test(text[i - 1])))) { push(r, 'cm'); break; }
+    if ((lang === 'c' || lang === 'sql') && r.startsWith('/*')) { st.end = '*/'; st.cls = 'cm'; push('/*', 'cm'); i += 2; continue; }
+    if (lang === 'py' && (m = r.match(/^("{3}|'{3})/))) { st.end = m[1]; st.cls = 'st'; push(m[1], 'st'); i += 3; continue; }
+    if ((m = r.match(STRING[lang] || STRING.other))) {
+      const key = (lang === 'json' || lang === 'yaml') && /^\s*:/.test(text.slice(i + m[0].length));
+      push(m[0], key ? 'ty' : 'st'); i += m[0].length; continue;
+    }
+    if (code && (m = r.match(/^@[\w.]+/))) { push(m[0], 'an'); i += m[0].length; continue; }
+    if ((m = r.match(/^\d[\w.]*/))) { push(m[0], 'nu'); i += m[0].length; continue; }
+    if ((m = r.match(lang === 'yaml' ? /^[A-Za-z_$][\w$-]*/ : /^[A-Za-z_$][\w$]*/))) {
+      const w = m[0], rest = text.slice(i + w.length);
+      const c = lang === 'yaml' && /^\s*:(\s|$)/.test(rest) && /^\s*(- )?$/.test(text.slice(0, i)) ? 'ty'
+        : KW[lang].has(lang === 'sql' ? w.toLowerCase() : w) ? 'kw'
+        : code && /^[A-Z]/.test(w) ? 'ty' : code && rest.trimStart()[0] === '(' ? 'fn' : '';
+      push(w, c); i += w.length; continue;
+    }
+    if ((m = r.match(/^\s+/))) { push(m[0], ''); i += m[0].length; continue; }
+    push(r[0], ''); i++;
+  }
+  return out;
+}
+/* tokens split into words, so a diff can mark one word, even inside a comment or a string */
+const words = toks => toks.flatMap(k => (k.t.match(/\s+|[\w$]+|[^\w\s]/g) || []).map(t => ({t, c: k.c})));
+const blank = t => /^\s+$/.test(t);
+/* the longest common subsequence of two lists of words, as index pairs; null when the lists are too long to compare */
+function lcs(a, b) {
+  const n = a.length, m = b.length;
+  if (n * m > 250000) return null;
+  const dp = Array.from({length: n + 1}, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const pairs = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) { if (a[i] === b[j]) { pairs.push([i, j]); i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++; }
+  return pairs;
+}
+const SAME = .3; /* under this share of words in common, a change is a rewrite: no word is marked */
+/* Rows from [mark, text, line number] lines: {m, n, toks}. The old side and the new side each keep their own lexer
+   state. A run of removed lines and the added lines after it are compared word by word as one block, so text that
+   only moved to the next line still lines up. A word that changed gets wd. */
+function rowsOf(lines, lang) {
+  const before = {}, after = {};
+  const rows = lines.map(([m, t, n]) => {
+    let toks;
+    if (m === '-') toks = lex(t, lang, before);
+    else if (m === '+') toks = lex(t, lang, after);
+    else { lex(t, lang, before); toks = lex(t, lang, after); }
+    return {m, n, toks: words(toks)};
+  });
+  for (let i = 0; i < rows.length;) {
+    if (rows[i].m !== '-') { i++; continue; }
+    let j = i; while (j < rows.length && rows[j].m === '-') j++;
+    let k = j; while (k < rows.length && rows[k].m === '+') k++;
+    const flat = rs => rs.flatMap(r => r.toks.filter(x => !blank(x.t)));
+    const a = flat(rows.slice(i, j)), b = flat(rows.slice(j, k)), pairs = k > j ? lcs(a.map(x => x.t), b.map(x => x.t)) : null;
+    if (pairs && pairs.length / Math.max(a.length, b.length, 1) > SAME) {
+      const ka = new Set(pairs.map(p => p[0])), kb = new Set(pairs.map(p => p[1]));
+      a.forEach((x, n) => { if (!ka.has(n)) x.wd = 1; });
+      b.forEach((x, n) => { if (!kb.has(n)) x.wd = 1; });
+    }
+    i = k;
+  }
+  return rows;
+}
+const tokHtml = x => x.c || x.wd ? `<span class="${x.c ? 'x-' + x.c : ''}${x.wd ? ' wd' : ''}">${esc(x.t)}</span>` : esc(x.t);
+const rowHtml = (r, attrs = '') => `<div class="cl ${r.m === '+' ? 'p-add' : r.m === '-' ? 'p-del' : 'p-ctx'}"${attrs}><span class="cl-n">${r.n || ''}</span>` +
+  `<span class="cl-m">${r.m === '+' ? '+' : r.m === '-' ? '−' : ''}</span><span class="cl-t">${r.toks.map(tokHtml).join('') || ' '}</span></div>`;
+/* the lines of a piece as [mark, text, number], a diff or plain lines */
+const linesOf = v => v.diff || v.lines.map((t, i) => [' ', t, v.start + i]);
+/* the lines around a piece, folded; side a opens from the top, side b from the bottom */
+const folded = (lines, lang, side) => lines && lines.length ? rowsOf(lines, lang).map(r => rowHtml(r, ` data-side="${side}" hidden`)).join('') : '';
+/* A fold of the lines around a piece: up (above the first part), down (below the last), or the gap between two parts.
+   skip counts the lines in a gap that the book leaves out. */
+const around = (kind, rows, skip = 0) => rows || skip ? `<div class="around" data-kind="${kind}" data-skip="${skip}">${rows}</div>` : '';
 function code(v) {
   if (!v) return '';
-  const body = v.diff
-    ? v.diff.map(([m, t, n]) => `<span class="ln">${n}</span><span class="${m === '+' ? 'add' : m === '-' ? 'del' : 'ctx'}">${esc(m + t)}</span>`).join('\n')
-    : v.lines.map((t, i) => `<span class="ln">${v.start + i}</span>${esc(t)}`).join('\n');
+  const parts = v.parts || [v], lang = langOf(v.ref);
   const [path, range] = [v.ref.replace(/:[\d-]+$/, ''), v.ref.match(/:([\d-]+)$/)[1]];
-  return `<div class="code"><div class="code-h" title="${esc(v.ref)}">${esc(short(path))}:${range}${v.comments ? `<span class="cmt">${TXT.comments}</span>` : ''}</div>` +
-    (v.does ? `<div class="does">${md(v.does)}</div>` : '') + `<pre>${body}</pre></div>`;
+  let h = `<div class="code"><div class="code-h" title="${esc(v.ref)}">${esc(short(path))}:${range}${v.comments ? `<span class="cmt">${TXT.comments}</span>` : ''}</div>`;
+  if (!v.parts && v.does) h += `<div class="does">${md(v.does)}</div>`;
+  h += '<div class="pb">';
+  parts.forEach((p, i) => {
+    if (v.parts && p.does) h += `<div class="does">${md(p.does)}</div>`;
+    if (i === 0) h += around('up', folded(p.above, lang, 'b'));
+    h += `<div class="rows">${rowsOf(linesOf(p), lang).map(r => rowHtml(r)).join('')}</div>`;
+    const next = parts[i + 1];
+    h += next ? around('gap', folded(p.below, lang, 'a') + folded(next.above, lang, 'b'), p.skip || 0) : around('down', folded(p.below, lang, 'a'));
+  });
+  return h + '</div></div>';
 }
+const STEP = 10; /* the lines one click opens */
+/* A fold's button: how many lines it still holds, or how many the book leaves out once all others are open. */
+function aroundButton(el) {
+  const shut = el.querySelectorAll('.cl[hidden]').length, skip = +el.dataset.skip, kind = el.dataset.kind;
+  let b = el.querySelector(':scope > .more');
+  if (!shut && !skip) { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement('button'); b.type = 'button'; b.className = 'more';
+    const firstB = el.querySelector('.cl[data-side="b"]');
+    if (kind === 'up') el.prepend(b); else if (kind === 'gap' && firstB) firstB.before(b); else el.append(b);
+  }
+  b.disabled = !shut;
+  b.textContent = !shut ? TXT.notInBook(skip) : kind === 'up' ? TXT.moreUp(shut) : kind === 'down' ? TXT.moreDown(shut) : TXT.gapLines(shut + skip);
+}
+/* One click opens STEP lines: above a piece, those closest to it; below and in a gap, the top ones first. */
+function openAround(el) {
+  const shut = [...el.querySelectorAll('.cl[hidden]')], a = shut.filter(r => r.dataset.side === 'a'), b = shut.filter(r => r.dataset.side === 'b');
+  (a.length ? a.slice(0, STEP) : b.slice(-STEP)).forEach(r => r.hidden = false);
+  aroundButton(el);
+}
+const lineCount = (vs, m) => vs.reduce((n, v) => n + (v ? (v.parts || [v]).reduce((k, p) => k + (p.diff ? p.diff.filter(l => l[0] === m).length : 0), 0) : 0), 0);
 const fold = (title, inner, cls = '') => inner ? `<details class="${cls}"><summary>${title}</summary>${inner}</details>` : '';
-const lineCount = (vs, m) => vs.reduce((n, v) => n + (v && v.diff ? v.diff.filter(l => l[0] === m).length : 0), 0);
 
 /* ---------- review points ---------- */
 function check(c, view) {
@@ -696,6 +854,7 @@ document.getElementById('t').textContent = D.title;
 document.getElementById('meta').textContent = D.meta || '';
 document.getElementById('book').innerHTML = cover() + news() + journeyPages.map(page).join('') +
   (D.branches || []).flatMap(b => b.pages.map(page)).join('') + behind() + end();
+document.querySelectorAll('.around').forEach(aroundButton);
 document.querySelectorAll('.pics').forEach(el => el.style.gridTemplateColumns = [...el.children].map(c => `minmax(0, ${c.dataset.w || 1}fr)`).join(' '));
 
 /* ---------- review decisions, kept in this browser ---------- */
@@ -844,6 +1003,7 @@ function drawEnd() {
   document.getElementById('endmap').innerHTML = journeyRows(ids => ids.map(p => `<span class="epin">${badge(statusOf(p))}<span>${esc(document.querySelector(`[data-pin="${CSS.escape(p)}"] h3`).textContent)}</span></span>`).join(''));
 }
 document.addEventListener('click', e => {
+  const more = e.target.closest('.around > .more'); if (more) { openAround(more.parentElement); return; }
   const t = e.target.closest('[data-go]'); if (t) { e.preventDefault(); go(t.dataset.go); return; }
   const a = e.target.closest('[data-go-pin]'); if (a) { e.preventDefault();
     const c = document.querySelector(`[data-pin="${CSS.escape(a.dataset.goPin)}"]`); go(c.closest('.page').dataset.id); setTimeout(() => c.scrollIntoView({block: 'center'}), 50); return; }

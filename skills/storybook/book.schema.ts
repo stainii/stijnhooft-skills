@@ -86,7 +86,7 @@ interface Page {
   sub?: Text;                    // at most two short sentences
   pictures?: Panel[];            // side by side; before and now for a bug fix or a changed feature
   contract?: { label: Text; before?: string[]; after: string[] }; // what this layer hands to the next
-  code: (Ref | Code)[];          // "Show me the code": every changed line this page is about. Changed comments show last.
+  code: Code[];                  // "Show me the code": every changed line this page is about, in story order. Changed comments show last.
   symbols?: string[];            // names in this page's code (methods, types, fields): finds tests and other users
   why?: Why[];
   tests?: { at: Ref; proves: Text }[]; // the tests that matter, with what each proves (others are listed by name)
