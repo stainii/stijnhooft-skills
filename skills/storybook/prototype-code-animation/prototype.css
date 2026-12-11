@@ -79,3 +79,5 @@
 #pvbar span{padding:0 6px}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* the book moves focus to the title on a page change, for screen readers; the title is not a control, so no ring */
+h1[tabindex="-1"]:focus{outline:none}
