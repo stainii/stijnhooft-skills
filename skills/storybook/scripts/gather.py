@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Collect the mechanical facts of a change set into <book-dir>/facts.json.
 
-usage: gather.py <book-dir> (--base <rev> | --ticket | --against <branch>) [--head <rev>] [--repo <path>]
+usage: gather.py <book-dir> (--base <rev> | --ticket | --against <branch>) [--head <rev>] [--repo <path>] [--new]
 """
 import argparse
+import itertools
 import json
 import os
 import re
@@ -233,6 +234,18 @@ def books_folder(book_dir, root):
         return None
 
 
+def claim(book_dir):
+    """A folder no other session holds: <book-dir>, else <book-dir>-2, -3 and on. mkdir either creates the folder or
+    fails, so two sessions that start a book at the same moment never get the same one."""
+    for n in itertools.count(1):
+        folder = book_dir if n == 1 else book_dir.with_name(f"{book_dir.name}-{n}")
+        try:
+            folder.mkdir(parents=True)
+            return folder
+        except FileExistsError:
+            continue
+
+
 def collect(base, root, env, head=None):
     """The facts a book is built on; build.py calls this too, so the checks see the code as it is now. Without a
     head, "now" is the working tree."""
@@ -266,8 +279,10 @@ def main(argv=None):
     scope.add_argument("--against", help="the branch since its merge-base with this one: for a branch built on another")
     ap.add_argument("--head", help="the end of the change, when it is not the working tree: a commit, branch or merge")
     ap.add_argument("--repo", help="the repo the change is in, when it is not the current folder's")
+    ap.add_argument("--new", action="store_true",
+                    help="start a new book: when another session holds <book-dir>, take <book-dir>-2, -3 and on")
     args = ap.parse_args(argv)
-    out = Path(args.book_dir)
+    out = Path(args.book_dir).resolve()
     root = Path(git("rev-parse", "--show-toplevel", cwd=args.repo or ".").strip())
     head = rev(args.head, root) if args.head else None
     if args.head and not head:
@@ -282,6 +297,8 @@ def main(argv=None):
     elif not rev(args.base, root):
         sys.exit(f"gather.py: --base {args.base}: no such commit")
     args.base = rev(args.base, root)
+    if args.new:
+        out = claim(out)
     with snapshot(root, books_folder(out, root)) as env:
         facts = collect(args.base, root, env, head)
         hunks(facts, root, env)
@@ -293,6 +310,7 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     (out / "facts.json").write_text(json.dumps(facts, indent=1), encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
+    print(f"book {out}")
     print(summary(facts, out / "facts.json"))
 
 

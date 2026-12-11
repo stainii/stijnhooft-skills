@@ -106,7 +106,8 @@ Run the skill yourself at the end of a session, before you close the conversatio
 
 The skill writes the books to `.claude/storybooks/` in your repo: `<name>.html` is the book, and the
 folder `<name>/` holds the data behind it. The skill checks that git ignores this folder. It asks
-you before it writes anywhere else.
+you before it writes anywhere else. Two sessions can each write a book at the same time: when the
+name is taken, the second book gets `<name>-2`.
 
 The skill does not run on its own, on purpose: after the session ends, the conversation is gone,
 and the *why* with it.

@@ -42,15 +42,27 @@ The book is the folder `.claude/storybooks/<name>/` (slashes in the name become 
 `git check-ignore -q .claude/storybooks/x` that it is ignored; if it is not, ask the user where to
 write before going on.
 
+Other sessions may write a book in the same repo at the same time, often under the same name. The
+first `gather.py` run of a book therefore passes `--new`: it takes a folder no other session holds,
+`<name>`, else `<name>-2`, `-3` and on. Its first line, `book <folder>`, names that folder. Use that
+folder for every later run and every file you write, and never pass `--new` again for this book.
+Never write in a folder you did not get this way: another session's book is not yours to change.
+
 ## 2. Gather
 
-Run `gather.py .claude/storybooks/<name> <--base <sha> | --ticket | --against <branch>>`. It writes
-`facts.json` and prints the base, the totals, suggested groups, and the files to read. `facts.json`
+Run `gather.py .claude/storybooks/<name> <--base <sha> | --ticket | --against <branch>> --new`. From
+here on, `<name>` is the folder its first line names. It writes `facts.json` and prints the base,
+the totals, suggested groups, and the files to read. `facts.json`
 also keeps the commit HEAD was on: every line range in the book is true for that commit.
 
 With `--ticket` the base is a guess, so the summary says **UNCONFIRMED BASE** and holds back the
 files. Ask the user "Compare with `<default branch>`?" in one line. If it also says **CHECK BASE**,
-name the other branches and ask which to compare with. Then run `gather.py` again with the answer.
+name the other branches and ask which to compare with. Then run `gather.py` again with the answer, on the same folder, without `--new`.
+
+In `session` scope, another session working in the same checkout shows up in the change: its
+uncommitted edits count as changed code. A changed file this session never touched is that session's
+work. Do not explain it: give it a group of its own, "Changed by another session, not part of this
+change". Tell the user, and suggest a worktree per session next time.
 
 Read code as **hunks, never the whole diff**: one read-tier file at a time, with the `git diff`
 line that `gather.py` printed. Each `read:` line names the file's changed lines (`changed 12-30, 88-95`):
