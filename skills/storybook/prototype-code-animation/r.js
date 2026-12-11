@@ -2,8 +2,7 @@
    presenter mode at all?  Variants R1, R2, R3 (the bottom bar):
    - Every page is a flow of steps. Space shows the next step; once a page has none left, Space scrolls again.
      A journey page: the title and pictures, then each code piece (Before / Diff / Now), then each review point.
-     The cover (Q25): the problem and its pictures, then the answer, then the journey map.
-     The end page (Q25): the retelling, then the rest.
+     The cover and the end page have no steps: they are the overview.
    - A page keeps what you already showed (Q14). "Show all" at the bottom skips the steps.
    - The big map stays at the top. Once it scrolls out of view, a small column on the left takes over (Q26).
      Its menu is links. What else the column holds is the question of Q27:
@@ -19,15 +18,8 @@ const secOf = id => document.querySelector(`.page[data-id="${CSS.escape(id)}"]`)
 /* the steps of a page: each step is a list of elements that appear together, with a label for the column */
 function stepsOf(sec) {
   const id = sec.dataset.id, q = s => [...sec.querySelectorAll(s)];
-  if (id === 'cover') return [
-    {label: 'The problem', els: []},
-    {label: 'The answer', els: q('.c-t h1.answer, #cstats')},
-    {label: 'The journey', els: q('#cmap, .c-branches, .c-foot'), after: () => window.drawCover && drawCover()},
-  ];
-  if (id === 'end') return [
-    {label: 'The story', els: []},
-    {label: 'Review points and differences', els: [...sec.children].filter(e => !e.matches('.kick, h1, .retell')), after: () => window.drawEnd && drawEnd()},
-  ];
+  /* the cover and the end page open complete: they are the overview (verdict on Q25) */
+  if (id === 'cover' || id === 'end') return [{label: 'This page', els: []}];
   if (!X[id]) return [{label: 'This page', els: []}];
   const out = [{label: 'The picture', els: []}];
   q('details.f-code .bu').forEach(b => {
