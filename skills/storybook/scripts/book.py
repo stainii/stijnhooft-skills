@@ -228,9 +228,10 @@ def problems(book, facts, source):
             if u.get("pin") and u["pin"] not in check_ids:
                 out.append(f"{where} untested {u.get('what')!r}: pin {u['pin']!r} is not a review point")
         said = p.get("does") or []
-        if len(p.get("code", [])) > 1 and sum(1 for n in said if n) < len(p["code"]):
-            notes.append(f"{where}: say what each piece of code does ({{\"at\", \"does\"}}), so the reviewer can tie "
-                         "the code to the page")
+        for i, ref in enumerate(p.get("code", [])):
+            if not (i < len(said) and said[i]):
+                out.append(f"{where} code {ref}: say what these lines do ({{\"at\", \"does\"}}), so the reviewer can "
+                           "tie the code to the page")
         if len(sentences(p.get("sub"))) > 2:
             notes.append(f"{where}: the line under the title has more than two sentences")
         _long(prose(p), where, notes)

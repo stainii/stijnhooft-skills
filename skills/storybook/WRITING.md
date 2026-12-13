@@ -71,6 +71,9 @@ cannot read why you picked them.
 - Good: "Shows that `tijdstipLaatsteWijziging` is left out of the hash."
 - Bad: "Takes `beschikbaarVanaf` and `beschikbaarheid`."
 
+Put the pieces in the order of the story: the reader meets them one by one. End with the
+line that answers the page title.
+
 When the lines are one example of a pattern, say so: "One of twelve `toByteArray()` functions: the
 others follow the same shape." Then put the others in a group that names the pattern.
 

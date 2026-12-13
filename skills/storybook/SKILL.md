@@ -145,8 +145,10 @@ English and leave `lang` out. Then write `book.json` with your file-write tool, 
 - **What each piece of code does**: give each `code` entry as `{at, does}`. `does` is one sentence
   that ties those lines to the page: "Counts the round from the closure date." The reviewer reads
   the code after the page, and must see which lines carry out what the page says. `does` says why
-  these lines are on this page, not what they contain (see WRITING.md). Put the lines
-  that do the work first; the page shows changed comments last.
+  these lines are on this page, not what they contain (see WRITING.md). Put the pieces in story
+  order, and end with the line that answers the page title. The page shows changed comments last.
+  Next pieces of one file become one piece on the page, and each piece shows up to 20 lines around
+  it, folded.
 - **Why like this?**: every decision, also the small ones: the reason, who decided, the rejected
   alternatives, and its proof, or `"claim": true`.
 - **Review points**, on the page where they arise: every *agent default* (a decision you took
@@ -209,7 +211,7 @@ Run `build.py <book>`. A first line `warning: book built against <sha>, head is 
 <sha>` means a commit landed since `gather.py` ran: a rename or moved code makes the line ranges
 wrong without a problem to show it. Run `gather.py <book>` again, with the same base, and check every
 page's code. A commit or an edit by another session gets a group, as in step 2. Then it prints `ok <path>`, or one problem per line: changed
-code no page shows and no group explains (a file, or a range in it), a reference past the end of its file, a "Why" with no
+code no page shows and no group explains (a file, or a range in it), a reference past the end of its file, a piece of code without its `does`, a "Why" with no
 proof and no claim mark, a review point without its decision, a retell longer than four
 sentences, page code in a changed file that holds none of its changed lines (the problem names where the
 change is), a scenario to try by hand without its `do` or `expect`, or with a page that does not exist, a behaviour difference without its `why` or `page`. Fix each and run it again. A line starting with `note:` is a guideline the book breaks:

@@ -79,6 +79,11 @@ TESTS = {"name": "Tests", "match": ["src/test/**"], "text": "On the page they pr
 MAGIC = {"name": "Magic", "match": [f"{ORDER}:14-16"], "text": "A number for later."}
 
 
+def said(*refs):
+    """Pieces of code, each with what it does: a book needs both."""
+    return [{"at": r, "does": f"Shows {r.rsplit('/', 1)[-1]}."} for r in refs]
+
+
 def book(**overrides):
     data = {
         "title": "T-1 · Discount", "why": "conversation",
@@ -86,10 +91,10 @@ def book(**overrides):
         "heart": "discount",
         "journey": [
             {"id": "order", "g": "When", "label": "You order", "title": "You order for 200 euro",
-             "code": [f"{ORDER}:6-8"], "symbols": ["total"]},
+             "code": said(f"{ORDER}:6-8"), "symbols": ["total"]},
             {"grey": "Checkout", "at": f"{ORDER}:5-5"},
             {"id": "discount", "g": "Then", "label": "Discount", "title": "The order gets 10 euro off",
-             "code": [f"{ORDER}:10-12"], "symbols": ["discount"],
+             "code": said(f"{ORDER}:10-12"), "symbols": ["discount"],
              "why": [{"title": "A fixed amount.", "text": "The shop asked for it.", "from": "you", "proof": f"{ORDER_TEST}:16-20"}],
              "checks": [{"id": "edge", "sev": "med", "kind": "assumption", "title": "Is 100 euro itself a big order?",
                          "ask": "Your decision: keep > 100, or use >= 100?"}]},
@@ -110,7 +115,7 @@ def lines_book(**overrides):
          "heart": "discount", "journey": one["journey"]},
         {"id": "side", "name": "The magic number", "answer": "An order can now say 42.", "heart": "extra",
          "journey": [{"id": "extra", "g": "When", "label": "Magic", "title": "The order says 42",
-                      "code": [f"{ORDER}:14-16"]}]},
+                      "code": said(f"{ORDER}:14-16")}]},
     ]
     data["retell"] = "You order for 200 euro. You get 10 euro off. The order also says 42."
     data.update(overrides)
@@ -170,7 +175,7 @@ class StorybookTest(unittest.TestCase):
 
     def test_page_code_in_a_changed_file_that_holds_none_of_its_changed_lines_stops_the_build(self):
         data = book()
-        data["journey"][0]["code"] = [f"{ORDER}:1-4"]  # only the package and a changed import: a guessed range
+        data["journey"][0]["code"] = said(f"{ORDER}:1-4")  # only the package and a changed import: a guessed range
 
         r = self.build(data)
 
@@ -178,7 +183,7 @@ class StorybookTest(unittest.TestCase):
 
     def test_page_code_may_show_unchanged_context_beside_a_change(self):
         data = book()
-        data["journey"][0]["code"] = [f"{ORDER}:1-4", f"{ORDER}:6-8"]
+        data["journey"][0]["code"] = said(f"{ORDER}:1-4", f"{ORDER}:6-8")
 
         self.assertBuilds(self.build(data))
 
@@ -227,14 +232,14 @@ class StorybookTest(unittest.TestCase):
     def test_a_branch_that_forks_from_another_line_stops_the_build(self):
         data = lines_book()
         data["lines"][1]["branches"] = [{"id": "b", "from": "discount", "label": "Elsewhere",
-                                         "pages": [{"id": "b-1", "g": "Given", "label": "B", "title": "B", "code": [f"{ORDER}:14-16"]}]}]
+                                         "pages": [{"id": "b-1", "g": "Given", "label": "B", "title": "B", "code": said(f"{ORDER}:14-16")}]}]
         self.assertProblem(self.build(data), "branch b: forks from 'discount', which is not on line side")
 
     def test_three_lines_ask_whether_to_split_the_change(self):
         data = lines_book()
         data["lines"].append({"id": "third", "name": "A third", "answer": "It totals.", "heart": "again",
                               "journey": [{"id": "again", "g": "When", "label": "Total", "title": "Total",
-                                           "code": [f"{ORDER}:6-8"]}]})
+                                           "code": said(f"{ORDER}:6-8")}]})
         self.assertProblem(self.build(data), 'lines: 3 journeys that do not meet: add a review point of kind "split"')
 
         data["lines"][2]["journey"][0]["checks"] = [{"id": "split", "sev": "med", "kind": "split",
@@ -257,7 +262,7 @@ class StorybookTest(unittest.TestCase):
 
     def test_a_reference_past_the_end_of_its_file_stops_the_build(self):
         data = book()
-        data["journey"][0]["code"] = [f"{ORDER}:6-99"]
+        data["journey"][0]["code"] = said(f"{ORDER}:6-99")
 
         self.assertProblem(self.build(data), f"{ORDER} has 17 lines, not 99")
 
@@ -340,7 +345,7 @@ class StorybookTest(unittest.TestCase):
 
     def test_a_branch_must_fork_from_a_page(self):
         branch = {"id": "b", "from": "nowhere", "label": "Small order", "pages": [
-            {"id": "small", "g": "When", "label": "Small", "title": "A small order", "code": [f"{ORDER}:11-11"]}]}
+            {"id": "small", "g": "When", "label": "Small", "title": "A small order", "code": said(f"{ORDER}:11-11")}]}
 
         self.assertProblem(self.build(book(branches=[branch])), "branch b: from 'nowhere', which is not a page")
 
@@ -363,7 +368,7 @@ class StorybookTest(unittest.TestCase):
         data = book(branches=[{"id": "small", "from": "order", "label": "A small order",
                                "gone": [{"gone": "Old rule", "was": ORDER}],
                                "pages": [{"id": "small-order", "g": "When", "label": "Small", "title": "A small order",
-                                          "code": [f"{ORDER}:6-8"]}]}])
+                                          "code": said(f"{ORDER}:6-8")}]}])
 
         self.assertBuilds(self.build(data))
         html = (self.repo.root / "books/b.html").read_text(encoding="utf-8")
@@ -373,7 +378,7 @@ class StorybookTest(unittest.TestCase):
         data = book(branches=[{"id": "small", "from": "order", "label": "A small order",
                                "gone": [{"gone": "Old rule", "was": "src/app/Nowhere.java"}],
                                "pages": [{"id": "small-order", "g": "When", "label": "Small", "title": "A small order",
-                                          "code": [f"{ORDER}:6-8"]}]}])
+                                          "code": said(f"{ORDER}:6-8")}]}])
 
         self.assertProblem(self.build(data), "gone stop 'Old rule': was 'src/app/Nowhere.java'")
 
@@ -441,7 +446,7 @@ class StorybookTest(unittest.TestCase):
         self.repo.write("src/app/Coupon.java", "class Coupon {\n  int off() { return 5; }\n}\n")
         data = book()
         data["journey"].append({"id": "coupon", "g": "Then", "label": "Coupon", "title": "A coupon",
-                                "code": ["src/app/Coupon.java:1-2"]})
+                                "code": said("src/app/Coupon.java:1-2")})
         data["journey"].append({"gone": "Old check", "was": ORDER})
         self.assertBuilds(self.build(data))
         data = page_data(self.repo)
@@ -554,7 +559,7 @@ class StorybookTest(unittest.TestCase):
 
     def test_code_that_names_none_of_the_pages_symbols_is_a_note(self):
         data = book()
-        data["journey"][0]["code"] = [f"{ORDER}:14-16"]
+        data["journey"][0]["code"] = said(f"{ORDER}:14-16")
         data["groups"].append({"name": "Total", "match": [f"{ORDER}:6-8"], "text": "The total takes the discount off."})
 
         r = self.build(data)
@@ -564,8 +569,7 @@ class StorybookTest(unittest.TestCase):
 
     def test_code_without_the_symbols_beside_code_that_holds_one_is_no_note(self):
         data = book()
-        data["journey"][0]["code"] = [f"{ORDER}:6-8", f"{ORDER}:14-16"]  # a field or setter holds no method name
-        data["journey"][0]["code"] = [{"at": r, "does": "Part of the total."} for r in data["journey"][0]["code"]]
+        data["journey"][0]["code"] = said(f"{ORDER}:6-8", f"{ORDER}:14-16")  # a field or setter holds no method name
 
         r = self.build(data)
 
@@ -575,7 +579,7 @@ class StorybookTest(unittest.TestCase):
     def test_sentence_length_notes_come_after_the_other_notes(self):
         data = book()
         data["journey"][0]["title"] = " ".join(["word"] * 25) + "."
-        data["journey"][0]["code"] = [f"{ORDER}:14-16"]
+        data["journey"][0]["code"] = said(f"{ORDER}:14-16")
         data["groups"].append({"name": "Total", "match": [f"{ORDER}:6-8"], "text": "The total takes the discount off."})
 
         r = self.build(data)
@@ -662,7 +666,7 @@ class StorybookTest(unittest.TestCase):
 
     def test_scan_warns_about_code_without_line_numbers(self):
         data = book()
-        data["journey"][0]["code"] = [ORDER]
+        data["journey"][0]["code"] = said(ORDER)
         self.repo.gather("--base", self.base)
         self.repo.write_book(data)
 
@@ -719,15 +723,59 @@ class StorybookTest(unittest.TestCase):
         self.assertEqual([(v["ref"], v.get("does"), v.get("comments")) for v in code],
                          [(f"{ORDER}:10-12", "Takes 10 euro off a big order.", None), (f"{ORDER}:17-17", "Says why 42.", True)])
 
-    def test_a_page_with_code_that_does_not_say_what_it_does_gets_a_note(self):
+    def test_a_piece_of_code_carries_the_lines_around_it_from_the_diff(self):
+        self.assertBuilds(self.build(book()))
+        piece = page_data(self.repo)["extra"]["discount"]["code"][0]
+
+        self.assertEqual([n for _, _, n in piece["above"]], [1, 2, 3, 4, 5, 6, "", 7, 8, 9])
+        self.assertIn(["-", "        return price;", ""], piece["above"])
+        self.assertEqual(piece["below"], [["+", "", 13], ["+", "    int unexplained() {", 14], ["+", "        return 42;", 15],
+                                          [" ", "    }", 16], [" ", "}", 17]])
+
+    def test_next_pieces_of_one_file_become_one_piece_with_the_lines_between_them(self):
         data = book()
-        data["journey"][2]["code"] = [f"{ORDER}:10-12", f"{ORDER}:14-16"]
+        data["journey"][0]["code"] = said(f"{ORDER}:6-8", f"{ORDER}:14-16")
+        self.assertBuilds(self.build(data))
+        code = page_data(self.repo)["extra"]["order"]["code"]
+
+        self.assertEqual(len(code), 1)
+        self.assertEqual(code[0]["ref"], f"{ORDER}:6-16")
+        first, second = code[0]["parts"]
+        self.assertEqual([p["does"] for p in code[0]["parts"]], ["Shows Order.java:6-8.", "Shows Order.java:14-16."])
+        self.assertEqual([n for _, _, n in first["below"]], [9, 10, 11, 12, 13])
+        self.assertNotIn("above", second)
+        self.assertEqual([n for _, _, n in second["below"]], [17])
+
+    def test_pieces_far_apart_keep_20_lines_each_side_and_count_the_lines_between(self):
+        self.repo.write("src/app/Long.java", "".join(f"int a{i};\n" for i in range(1, 101)))
+        data = book(groups=[TESTS, MAGIC, {"name": "Long", "match": ["src/app/Long.java"], "text": "Numbers."}])
+        data["journey"][0]["code"] = said(f"{ORDER}:6-8", "src/app/Long.java:5-5", "src/app/Long.java:90-90")
+        self.assertBuilds(self.build(data))
+        first, second = page_data(self.repo)["extra"]["order"]["code"][1]["parts"]
+
+        self.assertEqual([n for _, _, n in first["above"]], [1, 2, 3, 4])
+        self.assertEqual([n for _, _, n in first["below"]], list(range(6, 26)))
+        self.assertEqual(first["skip"], 84 - 40)
+        self.assertEqual([n for _, _, n in second["above"]], list(range(70, 90)))
+        self.assertEqual([n for _, _, n in second["below"]], list(range(91, 101)))
+
+    def test_changed_comments_stay_a_piece_of_their_own(self):
+        self.repo.write(ORDER, ORDER_NOW.replace("        return 42;\n    }\n", "        return 42;\n    }\n    // 42 is the answer\n"))
+        data = book()
+        data["journey"][2]["code"] = said(f"{ORDER}:10-12", f"{ORDER}:17")
+        self.assertBuilds(self.build(data))
+
+        self.assertEqual(len(page_data(self.repo)["extra"]["discount"]["code"]), 2)
+
+    def test_a_piece_of_code_that_does_not_say_what_it_does_stops_the_build(self):
+        data = book()
+        data["journey"][2]["code"] = [{"at": f"{ORDER}:10-12", "does": "Takes 10 euro off."}, f"{ORDER}:14-16"]
 
         r = self.build(data)
 
-        self.assertBuilds(r)
-        self.assertIn("note: page discount: say what each piece of code does", r.stdout)
-        self.assertNotIn("page order: say what", r.stdout)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(f"page discount code {ORDER}:14-16: say what these lines do", r.stdout + r.stderr)
+        self.assertNotIn(f"{ORDER}:10-12: say what", r.stdout + r.stderr)
 
     def test_a_changed_test_that_only_swaps_a_name_is_a_rename(self):
         sys.path.insert(0, str(SCRIPTS))
@@ -906,9 +954,9 @@ def fold_book():
         "heart": "java",
         "journey": [
             {"id": "ts", "g": "When", "label": "Web fold", "title": "The web folds the slots",
-             "code": [f"{FOLD_TS}:1-3"], "symbols": ["foldOf"]},
+             "code": said(f"{FOLD_TS}:1-3"), "symbols": ["foldOf"]},
             {"id": "java", "g": "Then", "label": "Server fold", "title": "The server folds the slots",
-             "code": [f"{FOLD_JAVA}:1-5"], "symbols": ["foldOf"]},
+             "code": said(f"{FOLD_JAVA}:1-5"), "symbols": ["foldOf"]},
         ],
         "groups": [{"name": "Tests", "match": ["src/test/**"], "text": "On the page they prove."}],
         "retell": "The web folds the slots. The server folds the slots.",
@@ -1007,7 +1055,7 @@ class SharedSymbolTest(unittest.TestCase):
         self.repo.gather("--base", self.base)
         data = fold_book()
         data["journey"].append({"id": "other", "g": "Then", "label": "Other", "title": "Other folds too",
-                                "code": ["src/app/Other.java:1-5"], "symbols": ["foldOf"]})
+                                "code": said("src/app/Other.java:1-5"), "symbols": ["foldOf"]})
         self.repo.write_book(data)
         r = self.repo.build()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
