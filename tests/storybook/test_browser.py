@@ -85,16 +85,16 @@ class BrowserTest(unittest.TestCase):
 
     def open(self, width, height, page_id="cover", motion=False, steps=False):
         """Without motion, a click changes the page at once; with it, a view transition runs first. Without steps,
-        the page shows all its parts at once."""
+        every page shows all its parts from the start, as after a link to a review point, and Next goes page by page."""
         page = self.browser.new_page(viewport={"width": width, "height": height},
                                      reduced_motion="no-preference" if motion else "reduce")
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and errors.append(m.text))
         page.goto(f"{self.url}#{page_id}")
-        page.wait_for_timeout(100)
         if not steps:
-            page.evaluate("document.querySelector('.stepper .s-all')?.click()")
+            page.evaluate("allPages.forEach(p => showAll(p.id))")
+        page.wait_for_timeout(100)
         self.addCleanup(page.close)
         return page, errors
 
@@ -212,7 +212,7 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertTrue(page.inner_text(".page.on h1").strip())
         page.click("#theme")
-        page.click(".page.on .stepper .s-all")
+        page.evaluate("showAll(cur)")
         page.click(".page.on .check button[data-v=ok]")
         self.assertEqual(errors, [])
 
@@ -239,7 +239,6 @@ class BrowserTest(unittest.TestCase):
         page, _ = self.open(1280, 800, "discount")
         tile = lambda: page.eval_on_selector("#map .stop.on .sb", "b => b.getAttribute('aria-label')")
         self.assertEqual(tile(), "to decide")
-        self.assertIn("to decide", page.inner_text("#legend"))
         page.click(".page.on .check button[data-v=ok]")
         self.assertEqual(page.eval_on_selector(".page.on .check", "c => c.dataset.st"), "holds")
         self.assertEqual(tile(), "holds")
@@ -255,7 +254,6 @@ class BrowserTest(unittest.TestCase):
         self.assertIn("1 needs work", tally)
         self.assertIn("0 to decide", tally)
         self.assertEqual(page.eval_on_selector_all("#endmap .epin .sb", "bs => bs.map(b => b.getAttribute('aria-label'))"), ["needs work"])
-        self.assertIn("needs work", page.inner_text("#legend"))
         self.assertEqual(errors, [])
 
     def test_a_label_in_a_timeline_stays_inside_the_picture(self):
@@ -397,54 +395,79 @@ class BrowserTest(unittest.TestCase):
 
     # --- steps
 
-    SHOWN = """() => [...document.querySelectorAll('.page.on > details, .page.on > .check, .page.on .f-code > .code')]
-        .filter(e => e.offsetParent).map(e => e.classList.contains('code') ? 'code' : e.className.split(' ')[0])"""
+    SHOWN = """() => [...document.querySelectorAll('.page.on > details, .page.on .pts > .check, .page.on .f-code > .code')]
+        .filter(e => e.offsetParent).map(e => e.classList.contains('code') ? 'code' : e.className.replace('sec ', '').split(' ')[0])"""
+
+    PARTS = "() => document.querySelector('#rail .cur').getAttribute('aria-label').split(', ').pop()"
 
     def test_space_shows_a_journey_page_one_part_at_a_time_and_opens_each_fold(self):
         page, errors = self.open(1280, 800, "discount", steps=True)
         seen = [page.evaluate(self.SHOWN)]
-        self.assertEqual(page.inner_text(".page.on .stepper .s-pos"), "1 of 6")
-        while page.locator(".page.on .stepper").count():
+        self.assertEqual(page.evaluate(self.PARTS), "part 1 of 5")
+        for _ in range(4):
             page.keyboard.press(" ")
             seen.append(page.evaluate(self.SHOWN))
 
         self.assertEqual(seen[0], [])
-        self.assertEqual([s for s in seen[-1] if s != "f-code"], ["code", "f-why", "tests", "users", "check"])
+        self.assertEqual([s for s in seen[-1] if s not in ("f-code", "pts")], ["code", "f-why", "tests", "check"])
         self.assertEqual(page.eval_on_selector_all(".page.on > details", "ds => ds.map(d => d.open)"), [True] * 4)
+        self.assertEqual(page.eval_on_selector(".page.on", "p => p.dataset.id"), "discount")
         self.assertEqual(errors, [])
 
-    def test_space_steps_from_the_summary_of_a_fold_and_scrolls_once_no_part_is_left(self):
+    def test_next_space_and_the_right_arrow_are_one_way_forward_part_by_part_then_page_by_page(self):
+        page, _ = self.open(1280, 800, "order", steps=True)
+        self.assertEqual(page.get_attribute("#next", "title"), "Next: Show me the code")
+        page.click("#next")
+        page.keyboard.press("ArrowRight")
+        self.assertEqual(page.evaluate(self.PARTS), "part 3 of 3")
+        self.assertEqual(page.get_attribute("#next", "title"), "Next page: The order gets 10 euro off")
+        page.keyboard.press(" ")
+        self.assertEqual(page.eval_on_selector(".page.on", "p => p.dataset.id"), "discount")
+
+    def test_every_section_is_a_tinted_fold_with_one_title_size(self):
+        page, errors = self.open(1280, 800, "discount")
+        self.assertEqual(page.query_selector_all(".page.on details.users"), [])  # nobody else uses these names
+        self.assertEqual(page.inner_text(".page.on .pts > summary"), "Review points· 1")
+        page.click('#bk .stop[data-go="end"]')
+        secs = ".page.on > .sec"
+        self.assertEqual(page.eval_on_selector_all(secs, "ss => ss.map(s => [s.tagName, s.open, s.querySelector(':scope > summary').textContent])"),
+                         [["DETAILS", True, "The whole journey"], ["DETAILS", True, "Before and after"], ["DETAILS", True, "Try it yourself"]])
+        sizes = page.eval_on_selector_all(".sec > summary", "ss => [...new Set(ss.map(s => getComputedStyle(s).fontSize))]")
+        self.assertEqual(sizes, ["15px"])
+        page.click("#tryit > summary")
+        self.assertFalse(page.eval_on_selector("#tryit", "d => d.open"))
+        self.assertEqual(errors, [])
+
+    def test_space_steps_from_the_summary_of_a_fold_and_scrolls_once_there_is_nowhere_to_go(self):
         page, _ = self.open(1280, 800, "discount", steps=True)
         page.keyboard.press(" ")
         page.focus(".page.on details.f-code > summary")
         page.keyboard.press(" ")
-        self.assertEqual(page.inner_text(".page.on .stepper .s-pos"), "3 of 6")
+        self.assertEqual(page.evaluate(self.PARTS), "part 3 of 5")
         self.assertTrue(page.eval_on_selector(".page.on details.f-code", "d => d.open"))
 
-        page.click(".page.on .stepper .s-all")
+        page, _ = self.open(1280, 800, "end")
         page.evaluate("window.scrollTo(0, 0); document.activeElement.blur()")
         page.keyboard.press(" ")
         page.wait_for_timeout(100)
         self.assertGreater(page.evaluate("window.scrollY"), 0)
 
-    def test_a_page_keeps_what_it_showed_and_show_all_shows_the_rest(self):
+    def test_a_page_keeps_what_it_showed_while_the_book_is_open(self):
         page, _ = self.open(1280, 800, "discount", steps=True)
         page.keyboard.press(" ")
         page.keyboard.press(" ")
-        page.click("#next")
+        page.click('#bk .stop[data-go="end"]')
         page.click("#prev")
-        self.assertEqual(page.inner_text(".page.on .stepper .s-pos"), "3 of 6")
+        page.click("#rail [data-go=discount]")
+        self.assertEqual(page.evaluate(self.PARTS), "part 3 of 5")
+        self.assertEqual(page.query_selector_all("#mode"), [])  # step by step is the only way to read
 
-        page.click(".page.on .stepper .s-all")
-        self.assertEqual(page.locator(".stepper").count(), 0)
-        self.assertEqual(len(page.evaluate(self.SHOWN)), 6)
-
-    def test_the_cover_and_the_end_page_have_no_steps(self):
-        for page_id in ["cover", "behind", "end"]:
-            with self.subTest(page=page_id):
-                page, _ = self.open(1280, 800, page_id, steps=True)
-                self.assertEqual(page.locator(".stepper").count(), 0)
-
+    def test_the_rail_has_one_segment_per_page_and_one_tick_per_part(self):
+        page, _ = self.open(1280, 800, "discount", steps=True)
+        self.assertEqual(page.eval_on_selector_all("#rail button", "bs => bs.map(b => [b.dataset.go, b.children.length])"),
+                         [["cover", 1], ["order", 3], ["discount", 5], ["extra", 2], ["behind", 1], ["end", 1]])
+        page.click("#rail [data-go=extra]")
+        self.assertEqual(page.eval_on_selector(".page.on", "p => p.dataset.id"), "extra")
 
 if __name__ == "__main__":
     unittest.main()
@@ -497,7 +520,7 @@ class LinesBrowserTest(unittest.TestCase):
         track = page.get_attribute(".cmap svg path[stroke-width='9']", "d")
         self.assertEqual(track.count("M"), 2)
         self.assertEqual(page.eval_on_selector_all(".cmap svg text.nm", "ts => ts.map(t => t.textContent).slice(0, 2)"),
-                         ["THE DISCOUNT", "THE MAGIC NUMBER"])
+                         ["The discount", "The magic number"])
 
     def test_a_line_name_is_never_cut_off_by_the_edge_of_the_map(self):
         for w in (800, 1280):
@@ -583,7 +606,7 @@ class DutchBrowserTest(unittest.TestCase):
                 text = page.inner_text("body")
                 for word in ["Show all", "Space next"]:
                     self.assertNotIn(word, text)
-                page.evaluate("document.querySelector('.stepper .s-all')?.click()")
+                page.evaluate("showAll(cur)")
                 page.evaluate("document.querySelectorAll('.page.on details').forEach(d => d.open = true)")
                 text = page.inner_text("body")
                 for word in self.ENGLISH:
@@ -593,7 +616,7 @@ class DutchBrowserTest(unittest.TestCase):
         page = self.browser.new_page(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
         self.addCleanup(page.close)
         page.goto(f"{self.url}#discount")
-        page.click(".page.on .stepper .s-all")
+        page.evaluate("showAll(cur)")
         page.click(".page.on .check button[data-v=fix]")
         page.click('#bk .stop[data-go="end"]')
         tally = page.inner_text("#tally")

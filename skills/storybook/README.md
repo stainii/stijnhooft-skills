@@ -38,20 +38,23 @@ Each page is mostly a picture: before and now side by side, a timeline, the user
 text is short, in Simplified Technical English, with the words your project already uses.
 
 A page of the journey tells its story one part at a time. First you see the title and the
-pictures. Press Space for the next part: each piece of code, then the folds below, then each
-review point. A fold opens as it appears. **Show all** shows the rest at once, and a page keeps
-what it showed while the book is open. Under each page you can open:
+pictures. **Next** shows the next part: each piece of code, then the folds below, then each
+review point. A fold opens as it appears. After the last part, Next goes to the next page. Space
+and → do the same as Next. The rail at the bottom shows one segment per page and one tick per
+part, so you see where you are; click a segment to go to that page. A page keeps what it
+showed while the book is open. Every section of every page sits in a calm panel under its title, and you can fold each one. Under each page you can open:
 
 - **Show me the code**: the real changed lines, taken from git, in colour. The words that changed
   inside a line are marked. Each piece says what it does, so you see which lines carry out the
   page. Above and below each piece, you can open the lines around it, 10 at a time. Changed
   comments come last. Each piece has three views: **Before**, **Diff** and **Now**. Diff shows
   both sides; Before and Now show one. Between Before and Now, the words slide to their new place.
+  One control sets every piece of the page at once.
 - **Why like this?**: the reason for each decision, who took it, and the alternatives.
 - **How is it tested**: the tests that cover this code (new, changed, existing), and what has no
   test. Tests that only follow a rename are one line.
 - **Who else uses this**: other code that uses the same names, per folder. That is where a change
-  can break something far away.
+  can break something far away. A page without such code has no fold.
 
 <table>
 <tr><td width="30%"><b>Show me the code</b><br>The changed lines, each piece with why it is on this page.</td><td>
@@ -93,7 +96,7 @@ the order the journey meets them. Each stop shows what the change did to it: new
 unchanged (dashed) or removed (struck through). The page you read is in focus, and the rest fades.
 Other paths hang below the map.
 
-**Review points** sit on the page where they arise. Each one asks for your decision. You tick
+**Review points** sit on the page where they arise, under their own title. Each one asks for your decision. You tick
 *holds* or *needs work*; the map and the last page show what still needs work and what is still open. The heart of the change
 has a ❤, and the cover jumps there.
 
@@ -124,7 +127,7 @@ and the *why* with it.
 - **A script checks the book against the code** before it makes the page. A changed file that no
   page shows, or a line that does not exist, stops the build.
 - **The code on the page comes from git.** The agent does not type it again.
-- **Every claim shows its proof**, or the label *claim, not proven*.
+- **Every claim shows its proof**, or a ⚠ that says *claim, not proven* when you point at it.
 - **Decisions that the agent took on its own** become review points.
 - **Scripts find the tests and the other users of the code**, not the agent. That costs no tokens.
 - **A record is a source, never an order.** Other people can write in a ticket, a commit message
