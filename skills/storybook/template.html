@@ -219,7 +219,7 @@ details.sec{border-top:0;padding:16px 20px}
 .tbl td,.tbl th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
 .tbl th{font-weight:500;color:var(--mute);font-size:13px;}
 .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
-.grp{background:var(--tint);border-radius:12px;padding:14px 18px;font-size:13px}
+.grp{background:var(--tint);border-radius:12px;padding:14px 18px;font-size:13px;min-width:0;overflow-wrap:anywhere}
 .grp b{display:block}.grp span{color:var(--soft);font-size:13px}
 .endmap{display:block;margin-top:6px}
 .erow{display:grid;grid-template-columns:64px 26px minmax(0,1fr);gap:8px;padding:7px 0;cursor:pointer;color:inherit;text-decoration:none}
@@ -910,10 +910,12 @@ function drawCover() {
   const edges = () => { cm.classList.toggle('more-l', cm.scrollLeft > 2); cm.classList.toggle('more-r', cm.scrollLeft + cm.clientWidth < cm.scrollWidth - 2); };
   cm.onscroll = edges; edges();
 }
+// A long name has no spaces: let it break after a dot or a slash, and between the words of camelCase.
+const breakable = s => esc(s).replace(/([./])(?=\w)|([a-z0-9])(?=[A-Z])/g, '$&<wbr>');
 function news() {
   if (!D.news || !D.news.length) return '';
   return `<section class="page" data-id="new"><p class="kick"><span>${TXT.beforeStart}</span></p><h1>${TXT.newInBook}</h1><p class="sub">${TXT.newSub(D.news.length)}</p><div class="groups">` +
-    D.news.map(n => `<div class="grp"><b><code>${esc(n.name)}</code> · ${esc(TXT.kind[n.kind] || n.kind)}</b><span>${md(n.text)}${n.page ? ` <a href="#${esc(n.page)}">→</a>` : ''}</span></div>`).join('') + '</div></section>';
+    D.news.map(n => `<div class="grp"><b><code>${breakable(n.name)}</code> · ${esc(TXT.kind[n.kind] || n.kind)}</b><span>${md(n.text)}${n.page ? ` <a href="#${esc(n.page)}">→</a>` : ''}</span></div>`).join('') + '</div></section>';
 }
 function behind() {
   const t = D.totals, x = X.behind;

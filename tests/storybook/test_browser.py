@@ -565,6 +565,58 @@ class LinesBrowserTest(unittest.TestCase):
 
 
 @unittest.skipIf(sync_playwright is None, "needs Playwright: pip install playwright && python -m playwright install chromium")
+class NewsBrowserTest(unittest.TestCase):
+    """A change that adds things with long names: the "New in this book" page lists them."""
+    NAMES = ["KandidaatVacatureKoppeling.verbergOfAnnuleerAdviesAanvraag",
+             "AlsWerkgeverAdviesAanvraagVerdwijntBijDepublicatieIT",
+             "/rest/api/internal/v1/adviezen/geannuleerd", "short"]
+
+    @classmethod
+    def setUpClass(cls):
+        repo = cls.repo = GitSandbox()
+        repo.write(ORDER, ORDER_BASE)
+        repo.write(ORDER_TEST, TEST_BASE)
+        base = repo.commit("base")
+        repo.write(ORDER, ORDER_NOW)
+        repo.write(ORDER_TEST, TEST_NOW)
+        repo.gather("--base", base)
+        repo.write_book({**full_book(), "news": [
+            {"name": n, "kind": "new", "text": "Hides the link and says if anything changed.", "page": "discount"}
+            for n in cls.NAMES]})
+        r = repo.build()
+        assert r.returncode == 0, r.stdout + r.stderr
+        cls.url = (repo.root / "books/b.html").as_uri()
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.repo.close()
+
+    open = BrowserTest.open
+
+    def test_a_long_name_stays_inside_its_box_at_every_size(self):
+        for width, height in SIZES:
+            with self.subTest(size=f"{width}x{height}"):
+                page, errors = self.open(width, height, "new")
+                spill = page.eval_on_selector_all('.page[data-id="new"] .grp', """gs => gs.map(g => {
+                    const box = g.getBoundingClientRect();
+                    return Math.max(0, ...[...g.querySelectorAll('*')].map(e => e.getBoundingClientRect().right - box.right));
+                })""")
+                self.assertEqual(spill, [0] * len(self.NAMES))
+                self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+                self.assertEqual(errors, [])
+
+    def test_a_long_name_breaks_at_a_dot_or_a_slash_and_reads_the_same(self):
+        page, _ = self.open(375, 812, "new")
+        names = page.eval_on_selector_all('.page[data-id="new"] .grp code', "cs => cs.map(c => c.textContent)")
+        self.assertEqual(names, self.NAMES)
+        self.assertGreater(page.locator('.page[data-id="new"] .grp code wbr').count(), 0)
+
+
+@unittest.skipIf(sync_playwright is None, "needs Playwright: pip install playwright && python -m playwright install chromium")
 class DutchBrowserTest(unittest.TestCase):
     """A book written in Dutch: the page's own words are Dutch too."""
     ENGLISH = ["Next", "Back", "to decide", "to check", "Why like this", "How is it tested", "Show me the code",
