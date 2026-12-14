@@ -212,6 +212,7 @@ def problems(book, facts, source):
             notes.append(f"{where}: none of its code holds the page's symbols ({', '.join(p['symbols'])}): "
                          "check the lines")
         _misses_change(p, where, source, out)
+        _shares_lines(placed, where, out)
         for t in p.get("tests", []):
             _place(t.get("at"), f"{where} test", source, out)
         for c in p.get("checks", []):
@@ -380,6 +381,18 @@ def _misses_change(page, where, source, out):
             at = ", ".join(f"{s.start}-{s.end}" for s in found)
             where_changed = ", ".join(f"{a}-{b}" for a, b in ranges(changed))
             out.append(f"{where}: {path}:{at} contains no changed line: its change is at {where_changed}")
+
+
+def _shares_lines(refs, where, out):
+    """Two pieces of one page must not hold the same line: the page would show that line twice."""
+    spans = [Span.parse(r) for r in refs]
+    for i, a in enumerate(spans):
+        for b in spans[i + 1:]:
+            lo, hi = max(a.start, b.start), min(a.end, b.end)
+            if a.path == b.path and lo <= hi:
+                shared = f"line {lo}" if lo == hi else f"lines {lo}-{hi}"
+                out.append(f"{where}: {a.path}:{a.start}-{a.end} and {b.path}:{b.start}-{b.end} share {shared}: "
+                           "show each line once: shorten one piece, or join them into one")
 
 
 def _names(ref, symbols, source):
