@@ -173,6 +173,22 @@ class StorybookTest(unittest.TestCase):
 
         self.assertProblem(r, "src/app/Coupon.java: changed, but no page shows it and no group explains it")
 
+    def test_two_pieces_of_one_page_that_share_lines_stop_the_build(self):
+        data = book()
+        data["journey"][0]["code"] = said(f"{ORDER}:6-12", f"{ORDER}:10-12")  # 10-12 would show twice
+
+        r = self.build(data)
+
+        self.assertProblem(r, f"page order: {ORDER}:6-12 and {ORDER}:10-12 share lines 10-12: show each line once")
+
+    def test_two_pieces_of_one_page_next_to_each_other_build(self):
+        data = book()
+        data["journey"][0]["code"] = said(f"{ORDER}:6-8", f"{ORDER}:9-12")
+
+        r = self.build(data)
+
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_page_code_in_a_changed_file_that_holds_none_of_its_changed_lines_stops_the_build(self):
         data = book()
         data["journey"][0]["code"] = said(f"{ORDER}:1-4")  # only the package and a changed import: a guessed range
